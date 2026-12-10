@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Square Cloud API",
-    "version": "14.54.0",
+    "version": "14.82.8",
     "description": "Public REST API for the Square Cloud platform.",
     "contact": {
       "email": "support@squarecloud.app"
@@ -156,7 +156,10 @@
           "CONTAINER_NETWORK_CONFLICT",
           "CONTAINER_NOT_FOUND",
           "CONTAINER_TEMPORARILY_SUSPENDED",
+          "DAILY_RESTORES_LIMIT_REACHED",
           "DAILY_SNAPSHOTS_LIMIT_REACHED",
+          "DATABASES_LIMIT_REACHED",
+          "DATABASE_ALREADY_IN_WORKSPACE",
           "DATABASE_CREATION_FAILED",
           "DATABASE_NOT_FOUND",
           "DATABASE_NOT_RUNNING",
@@ -168,7 +171,16 @@
           "EMPTY_RESPONSE",
           "ENV_BUSY",
           "ENV_CONTENT_TOO_LONG",
+          "ENV_FILE_UNPARSEABLE",
           "ENV_NAME_TOO_LONG",
+          "EXPLORER_BUSY",
+          "EXPLORER_FAILED",
+          "EXPLORER_INVALID_INPUT",
+          "EXPLORER_NO_PRIMARY_KEY",
+          "EXPLORER_NOT_FOUND",
+          "EXPLORER_ROW_NOT_FOUND",
+          "EXPLORER_TIMEOUT",
+          "EXPLORER_UNSUPPORTED",
           "FAILED_TO_FETCH",
           "FILE_NOT_FOUND",
           "FILE_TOO_LARGE",
@@ -180,11 +192,13 @@
           "INSUFFICIENT_MEMORY",
           "INTERNAL_SERVER_ERROR",
           "INVALID_ACCESS_TOKEN",
+          "INVALID_APP_IDS",
           "INVALID_AUTORESTART",
           "INVALID_BRANCH_LENGTH",
           "INVALID_CODE",
           "INVALID_CONTENT",
           "INVALID_CONTENT_TYPE",
+          "INVALID_DATABASE_IDS",
           "INVALID_DATABASE_TYPE",
           "INVALID_DATABASE_VERSION",
           "INVALID_DESCRIPTION",
@@ -192,10 +206,12 @@
           "INVALID_DOMAIN",
           "INVALID_ENCODING",
           "INVALID_ENV_CONTENT",
+          "INVALID_EXPIRES_AT",
           "INVALID_FILE",
           "INVALID_FILENAME",
           "INVALID_FILTER",
           "INVALID_GROUP",
+          "INVALID_ICON",
           "INVALID_ID",
           "INVALID_INPUT",
           "INVALID_JSON_BODY",
@@ -218,8 +234,12 @@
           "MISSING_PARAMETERS",
           "MISSING_REQUIRED_FIELDS",
           "MISSING_SCOPE",
+          "NOT_A_WEBSITE",
           "NO_CUSTOM_DOMAIN",
+          "NO_DOMAIN",
           "NO_UPDATE_DATA",
+          "OUTBOUND_FAILED",
+          "OUTBOUND_UNAVAILABLE",
           "PAYLOAD_TOO_LARGE",
           "PERMISSION_DENIED",
           "PURGE_CACHE_FAILED",
@@ -227,6 +247,7 @@
           "READ_FAILED",
           "REALTIME_MAX_CONNECTIONS",
           "REALTIME_MAX_CONNECTIONS_APP",
+          "REAUTH_REQUIRED",
           "RENAME_FAILED",
           "REPOSITORY_BRANCH_ALREADY_CONFIGURED",
           "REPOSITORY_NOT_AVAILABLE",
@@ -238,6 +259,7 @@
           "RESOURCE_NOT_ALLOWED",
           "RESTORE_IN_PROGRESS",
           "RESTORE_INTERRUPTED",
+          "RETROSPECTIVE_NOT_FOUND",
           "ROUTE_NOT_FOUND",
           "SAVE_FAILED",
           "SCOPE_NOT_GRANTABLE",
@@ -251,15 +273,15 @@
           "SNAPSHOT_RESTORE_PROCESSING",
           "SNAPSHOTS_UNAVAILABLE",
           "STATIC_APP_ENV_NOT_SUPPORTED",
-          "STORAGE_UPLOAD_FAILED",
+          "SUBDOMAIN_REQUIRED",
           "SUBDOMAIN_TAKEN",
           "TOO_MANY_ENV_VARS",
           "UNABLE_TO_FETCH_ANALYTICS",
           "UNABLE_TO_FETCH_ERRORS",
           "UNABLE_TO_FETCH_PERFORMANCE",
+          "UPGRADE_IN_PROGRESS",
           "UPGRADE_REQUIRED",
           "UPLOAD_ABORTED",
-          "UPLOAD_BUSY",
           "UPLOAD_FAILED",
           "VALIDATION_FAILED",
           "VALIDATION_TIMEOUT",
@@ -360,7 +382,7 @@
               },
               "step": {
                 "type": "string",
-                "description": "Current step of the restore while it runs; `done` once it ends."
+                "description": "Current step of the restore. Every restore starts at `queued`, then `inspect`, and ends at `done`, or at `interrupted` (`code` `RESTORE_INTERRUPTED`) when the node stopped in the middle of it. In between, an application goes through `download`, `preflight`, `verify`, `lock`, `stop`, `wipe`, `unzip`, `start`; a database through `download`, `preflight`, `verify`, `pull`, `unzip`, `stop`, `init`, `load`, `start`, `cleanup`, plus `recovery` when restoring a data-directory snapshot of another MySQL or MongoDB database."
               },
               "code": {
                 "type": "string",
@@ -412,18 +434,23 @@
                       "context_length_exceeded",
                       "daily_capacity_reached",
                       "daily_limit_reached",
-                      "daily_request_limit_reached",
                       "daily_spend_limit_reached",
+                      "internal_error",
                       "invalid_max_tokens",
                       "invalid_messages",
+                      "invalid_questions",
+                      "invalid_reasoning_effort",
                       "invalid_request",
+                      "invalid_state",
+                      "invalid_stop",
                       "invalid_temperature",
                       "invalid_tools",
                       "multimodal_not_supported",
+                      "postpaid_cap_reached",
                       "rate_limit_exceeded",
                       "server_overloaded",
-                      "stream_not_supported",
                       "upgrade_required",
+                      "usage_invoice_overdue",
                       "weekly_limit_reached"
                     ]
                   },
@@ -786,6 +813,37 @@
           }
         }
       },
+      "WorkspaceDatabase": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "ram"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mongo",
+              "mysql",
+              "redis",
+              "postgres"
+            ],
+            "description": "Database engine slug."
+          },
+          "ram": {
+            "type": "integer",
+            "description": "Allocated memory in MB."
+          }
+        }
+      },
       "Database": {
         "type": "object",
         "required": [
@@ -795,7 +853,6 @@
           "cluster",
           "ram",
           "type",
-          "port",
           "created_at"
         ],
         "properties": {
@@ -831,7 +888,7 @@
           },
           "port": {
             "type": "integer",
-            "description": "TCP port the database listens on."
+            "description": "TCP port the database listens on. Absent for a workspace member whose role does not reach the database's data."
           },
           "created_at": {
             "type": "string",
@@ -936,6 +993,12 @@
               "null"
             ],
             "description": "Unix timestamp in milliseconds at which the current plan expires. `null` when the account has no active plan."
+          },
+          "anchor_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "Due day of the plan (1-31, Brasília time): each period ends on this day, or on the last day of a month that does not have it. Absent on plans that have not renewed since it was introduced: the day of `duration` applies."
           }
         }
       },
@@ -1004,12 +1067,32 @@
               "manager",
               "view"
             ],
-            "description": "Permission tier. `owner` and `admin` have full management; `maintain` adds operational access (commit, app actions, files, DNS, cache); `manager` covers monitoring and lifecycle control; `view` is read-only."
+            "description": "Permission tier. `owner` and `admin` have full management; `maintain` adds developer access (commit, app actions, files, DNS, cache, environment variables, creating and listing snapshots); `manager` covers monitoring and lifecycle control; `view` is read-only."
           },
           "joinedAt": {
             "type": "string",
             "format": "date-time",
             "description": "Server-set timestamp of when the member joined the workspace. Not accepted as input. For the owner, equals the workspace creation time."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the member's access ends; null when it does not expire."
+          },
+          "alerts": {
+            "type": "boolean",
+            "description": "Whether the member gets the workspace alerts. Only on the caller's own row and for the owner."
+          },
+          "last_active_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Last activity of the member. Only for the owner and active admins; null when unknown."
           }
         }
       },
@@ -1049,9 +1132,76 @@
               "$ref": "#/components/schemas/WorkspaceApp"
             }
           },
+          "databases": {
+            "type": "array",
+            "description": "Databases of the owner shared with the workspace.",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceDatabase"
+            }
+          },
+          "icon": {
+            "type": "object",
+            "description": "Icon chosen by the owner. Absent when none was set.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": [
+                  "briefcase",
+                  "buildings",
+                  "code",
+                  "terminal",
+                  "rocket",
+                  "robot",
+                  "game-controller",
+                  "storefront",
+                  "shopping-cart",
+                  "globe",
+                  "lightning",
+                  "flask",
+                  "graduation-cap",
+                  "heart",
+                  "music-note",
+                  "camera",
+                  "palette",
+                  "chat-circle",
+                  "users-three",
+                  "shield-check",
+                  "database",
+                  "cpu",
+                  "leaf",
+                  "star"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "violet",
+                  "pink",
+                  "red",
+                  "orange",
+                  "amber",
+                  "green",
+                  "teal"
+                ]
+              }
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "owner_features": {
+            "type": "object",
+            "description": "What the owner's plan gives the members. Only on `GET /v2/workspaces/{workspaceId}`.",
+            "properties": {
+              "network_analytics": {
+                "type": "boolean"
+              },
+              "activity": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -1485,6 +1635,23 @@
           "fallback": {
             "type": "boolean",
             "description": "Present (`true`) only on the DCV delegation: ONE `_acme-challenge` `cname` that can be created INSTEAD of every SSL `txt` record (never together: a CNAME cannot share its name with other records). It never changes, so certificate renewals need no DNS edits. Not counted when deciding whether the domain is fully set up."
+          },
+          "proxied": {
+            "type": "boolean",
+            "description": "Present (`true`) only on the traffic `cname`, when the domain reaches Square Cloud through a proxy of the owner's own (typically their Cloudflare's orange cloud) that already serves HTTPS for it. The SSL records are then `optional`."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "Present (`true`) on the SSL `txt` records while the domain is `proxied`: HTTPS already works through the owner's proxy, so they are needed only if that proxy is turned off. Not counted when deciding whether the domain is fully set up."
+          },
+          "observed": {
+            "type": "string",
+            "enum": [
+              "match",
+              "mismatch",
+              "absent"
+            ],
+            "description": "Present on a `txt` record that is not `active`, when public DNS could be read: `match` (the value is published; the edge validates it within minutes), `mismatch` (that name holds another value, usually an old token: replace it), `absent` (nothing published there yet)."
           }
         }
       },
@@ -1829,7 +1996,7 @@
           "AI"
         ],
         "summary": "Create a chat completion",
-        "description": "OpenAI-compatible chat completions endpoint. Point any OpenAI SDK at baseURL `https://api.squarecloud.app/v2/ai` using your account API key, and call `chat.completions.create`.\n\nAvailable on Standard, Pro and Enterprise plans. Each plan bounds requests per day, concurrency, pacing between requests and context/output size (Standard: 2.5M tokens/day and 10M/week, 1,000 requests/day, 16k in / 4k out, 1 concurrent, 5s between requests. Pro: 5M tokens/day and 20M/week, 5,000 requests/day, 24k / 6k, 1 concurrent, 2s. Enterprise: 10M to 20M tokens/day by plan size and 4x that per week, unlimited requests, 32k / 8k, 2 concurrent, no delay). These gateway token limits are separate from the dashboard assistant. Each plan also has a daily fair-use allowance on the gateway sized for moderate use (Pro 2x and Enterprise 5x the base allowance). Daily limits reset at 00:00 UTC, weekly ones on Monday at 00:00 UTC.\n\nThe model has a built-in `web_search` it can trigger on its own for current or external information; searches run server-side and only the final answer is returned. You may also declare your own `tools` (OpenAI function-calling format): the model's calls to them come back as a standard `finish_reason: \"tool_calls\"` response, and you send the results back as `role: \"tool\"` messages.\n\nStreaming is not supported yet. Error responses use the OpenAI error shape (`{ error: { message, type, code } }`).",
+        "description": "OpenAI-compatible chat completions endpoint. Point any OpenAI SDK at baseURL `https://api.squarecloud.app/v2/ai` using your account API key, and call `chat.completions.create`.\n\nAvailable on Standard, Pro and Enterprise plans. Each plan bounds tokens, concurrency, pacing between requests and context/output size (Standard: 2.5M tokens/day and 10M/week, 64k in / 6k out, 4 concurrent, 1s between requests. Pro: 5M tokens/day and 20M/week, 128k / 8k, 8 concurrent, no delay. Enterprise: 10M to 20M tokens/day by plan size and 4x that per week, 256k / 12k, 16 concurrent, no delay). There is no daily request limit. These gateway token limits are separate from the dashboard assistant. Each plan also has a daily fair-use allowance on the gateway sized for moderate use (Pro 2x and Enterprise 5x the base allowance). Daily limits reset at 00:00 UTC, weekly ones on Monday at 00:00 UTC.\n\nThe model has a built-in `web_search` it can trigger on its own for current or external information; searches run server-side and only the final answer is returned. You may also declare your own `tools` (OpenAI function-calling format): the model's calls to them come back as a standard `finish_reason: \"tool_calls\"` response, and you send the results back as `role: \"tool\"` messages.\n\nSet `stream: true` for Server-Sent Events in the OpenAI `chat.completion.chunk` format, and `reasoning_effort` (\"minimal\" to \"high\") to let the model think before answering; thinking is off by default and its tokens count as completion tokens. Error responses use the OpenAI error shape (`{ error: { message, type, code } }`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1846,7 +2013,7 @@
                   },
                   "messages": {
                     "type": "array",
-                    "description": "Chat history: objects with `role` (system | user | assistant | tool) and string `content`. Assistant messages may carry `tool_calls`; tool messages need `tool_call_id`.",
+                    "description": "Chat history: objects with `role` (system | user | assistant | tool) and `content`, a string or an array of text parts (`[{ \"type\": \"text\", \"text\": \"...\" }]`, joined with a line break). Assistant messages may carry `tool_calls`; tool messages need `tool_call_id`.",
                     "items": {
                       "type": "object",
                       "required": [
@@ -1863,7 +2030,31 @@
                           ]
                         },
                         "content": {
-                          "type": "string"
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "type",
+                                  "text"
+                                ],
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "text"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         },
                         "tool_call_id": {
                           "type": "string",
@@ -1938,9 +2129,46 @@
                     "minimum": 0,
                     "maximum": 2
                   },
+                  "stop": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    ],
+                    "description": "Up to 4 sequences where the model stops generating; the sequence is not returned."
+                  },
                   "stream": {
                     "type": "boolean",
-                    "description": "Must be false/omitted (streaming not supported yet)."
+                    "description": "true answers Server-Sent Events: OpenAI `chat.completion.chunk` frames (text coalesced to at most one frame per 50 ms), ending with `data: [DONE]`. A refusal before any text is still the JSON error with its status; an error after text arrives as a `data: {\"error\": ...}` frame."
+                  },
+                  "stream_options": {
+                    "type": "object",
+                    "properties": {
+                      "include_usage": {
+                        "type": "boolean",
+                        "description": "With `stream`, one last chunk before `[DONE]` carries `usage` (empty `choices`)."
+                      }
+                    }
+                  },
+                  "reasoning_effort": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "minimal",
+                      "low",
+                      "medium",
+                      "high"
+                    ],
+                    "description": "Thinking before the answer: \"none\" (default) answers at once; the other levels raise the reasoning ceiling. The reasoning counts inside the completion cap and `completion_tokens` (its share in `usage.completion_tokens_details.reasoning_tokens`); its text is never returned."
                   }
                 }
               }
@@ -1949,7 +2177,7 @@
         },
         "responses": {
           "200": {
-            "description": "The completion, in the OpenAI chat.completion shape. When the model calls one of YOUR tools, `finish_reason` is `tool_calls` and the message carries `tool_calls` instead of text.",
+            "description": "The completion, in the OpenAI chat.completion shape. When the model calls one of YOUR tools, `finish_reason` is `tool_calls` and the message carries `tool_calls` instead of text. `finish_reason` is `length` when the answer hit the completion cap, or when the built-in web search needed another round past your plan's token budget or fair-use allowance (the text so far is returned).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2033,7 +2261,7 @@
             }
           },
           "400": {
-            "description": "Malformed body (`invalid_json_body`, `invalid_messages`, `invalid_tools`, `invalid_tool_choice`, `invalid_temperature`, `invalid_max_tokens`), unsupported feature (`stream_not_supported`, `multimodal_not_supported`: plain-text content only), the prompt exceeds your plan's context ceiling or the model window (`context_length_exceeded`), or the model backend rejected the tool-calling protocol (`invalid_request`).",
+            "description": "Malformed body (`invalid_json_body`, `invalid_messages`, `invalid_tools`, `invalid_tool_choice`, `invalid_temperature`, `invalid_max_tokens`, `invalid_stop`, `invalid_reasoning_effort`), unsupported feature (`multimodal_not_supported`: text only, as a string or text parts), the prompt exceeds your plan's context ceiling or the model window (`context_length_exceeded`), or the model backend rejected the tool-calling protocol (`invalid_request`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2041,9 +2269,9 @@
                 },
                 "example": {
                   "error": {
-                    "message": "Streaming is not supported yet on this endpoint. Send stream: false (or omit it).",
+                    "message": "This endpoint accepts plain text only. Image, audio and file content parts (image_url, input_audio, file) and the audio/modalities parameters are not supported: send each message's content as a string or as text parts.",
                     "type": "invalid_request_error",
-                    "code": "stream_not_supported"
+                    "code": "multimodal_not_supported"
                   }
                 }
               }
@@ -2101,7 +2329,7 @@
             }
           },
           "429": {
-            "description": "Plan pacing or fair use: a request is already in flight (concurrent_limit_reached), the per-request delay has not elapsed (rate_limit_exceeded), the plan's daily request ceiling is reached (daily_request_limit_reached, resets 00:00 UTC), the plan's daily fair-use allowance on the gateway is reached (daily_spend_limit_reached, resets 00:00 UTC), or the gateway's own token budget is spent: daily (daily_limit_reached, resets 00:00 UTC) or weekly (weekly_limit_reached, resets Monday 00:00 UTC). `rate_limited` is the account's global API budget.\n\nRetry hints: `rate_limit_exceeded` carries `Retry-After` (seconds, the plan's delay between requests). The daily and weekly ceilings (`daily_request_limit_reached`, `daily_spend_limit_reached`, `daily_limit_reached`, `weekly_limit_reached`) carry `Retry-After` with the seconds until the reset and `x-should-retry: false`, so OpenAI SDKs skip their automatic retries. `concurrent_limit_reached` has no `Retry-After`: retry once your in-flight request finishes.",
+            "description": "Plan pacing or fair use: a request is already in flight (concurrent_limit_reached), the per-request delay has not elapsed (rate_limit_exceeded), the plan's daily fair-use allowance on the gateway is reached (daily_spend_limit_reached, resets 00:00 UTC), or the gateway's own token budget is spent: daily (daily_limit_reached, resets 00:00 UTC) or weekly (weekly_limit_reached, resets Monday 00:00 UTC). On an account with pay-as-you-go past the token budget, the same refusal says why it did not take over: a usage invoice is overdue (usage_invoice_overdue) or the pay-as-you-go cap of the last 30 days is reached (postpaid_cap_reached). `rate_limited` is the account's global API budget.\n\nRetry hints: `rate_limit_exceeded` carries `Retry-After` (seconds, the plan's delay between requests). The daily and weekly ceilings (`daily_spend_limit_reached`, `daily_limit_reached`, `weekly_limit_reached`, `usage_invoice_overdue`, `postpaid_cap_reached`) carry `Retry-After` with the seconds until the reset and `x-should-retry: false`, so OpenAI SDKs skip their automatic retries. `concurrent_limit_reached` has no `Retry-After`: retry once your in-flight request finishes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2136,6 +2364,292 @@
           },
           "503": {
             "description": "All model capacity is busy; retry shortly (`server_overloaded`, with `Retry-After: 2`). `daily_capacity_reached` means the AI Gateway's daily capacity is used up: try again later, it renews every day (`Retry-After` until it renews, `x-should-retry: false`). `database_unavailable`: the platform database is briefly unavailable, retry in a few seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAIError"
+                },
+                "example": {
+                  "error": {
+                    "message": "The model is currently overloaded. Please retry shortly.",
+                    "type": "server_error",
+                    "code": "server_overloaded"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-scope": "ai:chat"
+      }
+    },
+    "/v2/ai/decisions": {
+      "post": {
+        "operationId": "createAiDecision",
+        "tags": [
+          "AI"
+        ],
+        "summary": "Create a decision",
+        "description": "Asks the `cubic-decision` model typed questions about the content in `state` and returns one typed answer per question with its probabilities, instead of generated text: classification, routing, moderation, triage and scoring at a fraction of a chat completion's cost. Question types: `noul` (yes or no; the answer `noul` is the probability of yes), `choice` (one of the options named in `criteria`), `score` (a number on the ordered scale in `criteria`).\n\nAvailable on Standard, Pro and Enterprise plans, on the same account limits as the chat completions: one token budget (input and output tokens of both endpoints count), the same concurrency, delay between requests and context ceiling, AI credits and pay-as-you-go past the budget. Text only: image, audio and video parts in `state` are refused. Error responses use the OpenAI error shape (`{ error: { message, type, code } }`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "questions"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "Ignored; the response always reports `cubic-decision`."
+                  },
+                  "state": {
+                    "description": "The content to evaluate: a non-empty string, or a JSON object or array of related context.",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      }
+                    ]
+                  },
+                  "questions": {
+                    "type": "object",
+                    "description": "Up to 16 questions by name (letters, digits, \"_\", \"-\", \".\"; up to 64 characters). `choice` takes an object of 2 to 32 options (name -> what it means), `score` an ordered array of 2 to 32 levels (lowest first), `noul` optionally `{ true, false }` describing each side.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "noul",
+                            "choice",
+                            "score"
+                          ]
+                        },
+                        "instructions": {
+                          "description": "A plain string, or a JSON object or array of structured guidance.",
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object"
+                            },
+                            {
+                              "type": "array",
+                              "items": {}
+                            }
+                          ]
+                        },
+                        "criteria": {
+                          "description": "`choice`: an object of options. `score`: an array of levels. `noul`: `{ true, false }`.",
+                          "oneOf": [
+                            {
+                              "type": "object"
+                            },
+                            {
+                              "type": "array",
+                              "items": {}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One typed answer per question: `noul` (probability of yes), `choice` (the option, with `probabilities` per option) or `score` (a number on the scale, with `probabilities` per level and a `legend` naming each level), each with its `confidence`. A question the model declines comes back as `{ type: \"refusal\" }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "object": {
+                      "type": "string"
+                    },
+                    "created": {
+                      "type": "integer"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "answers": {
+                      "type": "object",
+                      "properties": {
+                        "is_bug": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "noul": {
+                              "type": "number"
+                            },
+                            "confidence": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "team": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            },
+                            "choice": {
+                              "type": "string"
+                            },
+                            "confidence": {
+                              "type": "number"
+                            },
+                            "probabilities": {
+                              "type": "object",
+                              "properties": {
+                                "account": {
+                                  "type": "number"
+                                },
+                                "frontend": {
+                                  "type": "number"
+                                },
+                                "payments": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "input_tokens": {
+                          "type": "integer"
+                        },
+                        "output_tokens": {
+                          "type": "integer"
+                        },
+                        "total_tokens": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "id": "dec-a1b2c3d4e5f60718293a4b5c",
+                  "object": "decision",
+                  "created": 1767225600,
+                  "model": "cubic-decision",
+                  "answers": {
+                    "is_bug": {
+                      "type": "noul",
+                      "noul": 0.94,
+                      "confidence": 0.94
+                    },
+                    "team": {
+                      "type": "choice",
+                      "choice": "payments",
+                      "confidence": 0.88,
+                      "probabilities": {
+                        "account": 0.04,
+                        "frontend": 0.08,
+                        "payments": 0.88
+                      }
+                    }
+                  },
+                  "usage": {
+                    "input_tokens": 182,
+                    "output_tokens": 0,
+                    "total_tokens": 182
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body (`invalid_json_body`, `invalid_state`, `invalid_questions`), media in `state` or a `box` question (`multimodal_not_supported`), the request exceeds your plan's context ceiling (`context_length_exceeded`), or the models could not take the questions (`invalid_request`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAIError"
+                },
+                "example": {
+                  "error": {
+                    "message": "state must be a non-empty string, JSON object or JSON array: the content the questions are about.",
+                    "type": "invalid_request_error",
+                    "code": "invalid_state"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessDenied"
+          },
+          "403": {
+            "description": "The account's plan does not include the AI Gateway (Standard and up, `upgrade_required`), the API key lacks the `ai:chat` scope (`missing_scope`), or the key is restricted to resources (`resource_not_allowed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAIError"
+                },
+                "example": {
+                  "error": {
+                    "message": "The Square Cloud AI API is available on Standard, Pro and Enterprise plans. Upgrade at https://squarecloud.app/pricing.",
+                    "type": "invalid_request_error",
+                    "code": "upgrade_required"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "description": "The same limits as the chat completions, shared with them: `concurrent_limit_reached`, `rate_limit_exceeded` (with `Retry-After`), `daily_spend_limit_reached`, `daily_limit_reached`, `weekly_limit_reached`, `usage_invoice_overdue` and `postpaid_cap_reached` (with `Retry-After` until the reset and `x-should-retry: false`); `rate_limited` is the account's global API budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenAIError"
+                },
+                "example": {
+                  "error": {
+                    "message": "You are sending requests too quickly for your plan. Wait for the per-request delay and try again.",
+                    "type": "rate_limit_error",
+                    "code": "rate_limit_exceeded"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "description": "Every decision model is busy; retry shortly (`server_overloaded`, with `Retry-After: 2`). `daily_capacity_reached`: the AI Gateway's daily capacity is used up until it renews (`Retry-After` until then, `x-should-retry: false`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2280,7 +2794,7 @@
             }
           },
           "400": {
-            "description": "The upload was rejected by validation or storage.",
+            "description": "The upload was rejected by validation or by the server it was sent to.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2309,13 +2823,6 @@
                     "value": {
                       "status": "error",
                       "code": "UPLOAD_ABORTED"
-                    }
-                  },
-                  "upload_failed": {
-                    "value": {
-                      "status": "error",
-                      "code": "STORAGE_UPLOAD_FAILED",
-                      "message": "Upload failed due to a third-party error. Please try again later."
                     }
                   },
                   "cluster_selection": {
@@ -2979,7 +3486,7 @@
             }
           },
           "400": {
-            "description": "The upload was rejected by validation or storage.",
+            "description": "The upload was rejected by validation or by the application's server.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3008,13 +3515,6 @@
                     "value": {
                       "status": "error",
                       "code": "UPLOAD_ABORTED"
-                    }
-                  },
-                  "upload_failed": {
-                    "value": {
-                      "status": "error",
-                      "code": "STORAGE_UPLOAD_FAILED",
-                      "message": "Upload failed due to a third-party error. Please try again later."
                     }
                   },
                   "generic": {
@@ -3047,6 +3547,20 @@
           },
           "404": {
             "$ref": "#/components/responses/AppNotFound"
+          },
+          "409": {
+            "description": "A snapshot restore is running on this application; nothing was committed. Try again once it finishes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "RESTORE_IN_PROGRESS"
+                }
+              }
+            }
           },
           "413": {
             "description": "Upload exceeded the 100 MB per-file limit.",
@@ -3083,7 +3597,18 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The node is under maintenance; nothing was committed. Try again in a few minutes. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "CLUSTER_MAINTENANCE_TRY_LATER"
+                }
+              }
+            }
           }
         },
         "x-scope": "apps:deploy",
@@ -3486,6 +4011,7 @@
                 "properties": {
                   "access_token": {
                     "type": "string",
+                    "maxLength": 255,
                     "description": "GitHub personal access token (`ghp_*` / `github_pat_*`), or `@` to remove the existing webhook."
                   }
                 }
@@ -3542,7 +4068,7 @@
             }
           },
           "400": {
-            "description": "`access_token` does not match the accepted format.",
+            "description": "`access_token` does not match the accepted format, or is longer than 255 characters.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3559,7 +4085,18 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/ForbiddenWorkspace"
+            "description": "Configuring from another country, browser or system than the session signed in from (or, when those cannot be compared, a sign-in over 24 hours old): sign in again. Removing never asks. A workspace member whose role does not allow this gets `PERMISSION_DENIED`. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "REAUTH_REQUIRED"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/AppNotFound"
@@ -3588,7 +4125,7 @@
           "Deployments"
         ],
         "summary": "List recent deploys for an application",
-        "description": "Returns the deploy log for the application as a 2-D array: each inner array is one deploy's lifecycle (`pending` → `clone` → `commit` → `restarting` → `success`). A failed deploy ends in an `error` event carrying `code` (and `message` when there are details). Only Git deploys (webhook or GitHub App push) are recorded, so `source` is always `git`. Empty array when no deploys have been recorded.",
+        "description": "Returns the deploy log for the application as a 2-D array: each inner array is one deploy's lifecycle (`pending` → `clone` → `commit` → `restarting` → `success`). A failed deploy ends in an `error` event carrying `code` (and `message` when there are details). Only Git deploys (webhook or GitHub App push) are recorded, so `source` is always `git`. Empty array when no deploys have been recorded.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -3682,7 +4219,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "$ref": "#/components/responses/AppNotFound"
@@ -3697,7 +4234,8 @@
             "$ref": "#/components/responses/DatabaseUnavailable"
           }
         },
-        "x-scope": "apps:read"
+        "x-scope": "apps:read",
+        "x-workspace-permission": "view_deployment_info"
       }
     },
     "/v2/apps/{appId}/deployments/current": {
@@ -3707,7 +4245,7 @@
           "Deployments"
         ],
         "summary": "Get current Git deploy configuration",
-        "description": "Returns the GitHub App repository linkage and the deploy webhook URL configured for the application. The response is cached for 5 minutes per (owner, application).\n\nThe webhook URL is a deploy credential: it is returned whole only to a caller that may configure it: a session or a key with `apps:deploy` (or full access) and, on a workspace-shared application, the owner or a workspace Administrator. Anyone else gets it masked (`.../webhook/********`), which still tells that a webhook is configured.\n\nRequires the workspace Manager or Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Returns the GitHub App repository linkage and the deploy webhook URL configured for the application. The response is cached per (owner, application) and refreshed whenever the Git configuration changes.\n\nThe webhook URL is a deploy credential: it is returned whole only to a caller that may configure it: a session from the country, browser and system it signed in from, or a key with `apps:deploy` (or full access) and, on a workspace-shared application, the owner or a workspace Administrator. Anyone else gets it masked (`.../webhook/********`), which still tells that a webhook is configured.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -3823,7 +4361,7 @@
           "Environment Variables"
         ],
         "summary": "Remove specific environment variables",
-        "description": "Removes the given keys from the application's environment variables. Unknown keys are silently ignored.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Removes the given keys from the application's environment variables. Unknown keys are silently ignored.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -3930,16 +4468,27 @@
             "$ref": "#/components/responses/AppNotFound"
           },
           "409": {
-            "description": "Another request is changing this application's environment variables right now.",
+            "description": "Another request is changing this application's environment variables right now (`ENV_BUSY`: try again), or the environment file has a value whose quotes never close (`ENV_FILE_UNPARSEABLE`): it is not rewritten, so it cannot change what the application reads, until a full replace (`PUT`) writes it again.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "ENV_BUSY",
-                  "message": "The environment variables are being changed by another request. Try again in a moment."
+                "examples": {
+                  "busy": {
+                    "value": {
+                      "status": "error",
+                      "code": "ENV_BUSY",
+                      "message": "The environment variables are being changed by another request. Try again in a moment."
+                    }
+                  },
+                  "unparseable": {
+                    "value": {
+                      "status": "error",
+                      "code": "ENV_FILE_UNPARSEABLE",
+                      "message": "The environment file has a value whose quotes never close, so it cannot be changed safely. Replace the whole set (PUT) to rewrite it."
+                    }
+                  }
                 }
               }
             }
@@ -3966,7 +4515,7 @@
           "Environment Variables"
         ],
         "summary": "Get the application's environment variables",
-        "description": "Returns the application's environment variables as a `{ key: value }` JSON object. Static applications do not support environment variables and return 400.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Returns the application's environment variables as a `{ key: value }` JSON object. Static applications do not support environment variables and return 400.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -4063,7 +4612,7 @@
           "Environment Variables"
         ],
         "summary": "Merge new environment variables into the existing set",
-        "description": "Adds or updates environment variables. Existing variables not present in the request body are preserved. Up to 256 variables per application; each key max 1024 chars; each value max 4096 chars.\n\nNames are letters, digits, underscores, dots and hyphens, not starting with a digit. A value with spaces or special characters (such as `&` or `;`) is stored single-quoted, as the dashboard does, because Square Cloud injects the variables every time the application starts; a value already quoted is kept as sent. A reference to another variable (`$HOST`, `${HOST}`, alone or inside double quotes) keeps working; command substitution (`$(...)`, backticks) is stored as plain text. The 4096-character limit counts the value, not the quotes added around it.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Adds or updates environment variables. Existing variables not present in the request body are preserved. Up to 256 variables per application; each key max 1024 chars; each value max 4096 chars.\n\nNames are letters, digits, underscores, dots and hyphens, not starting with a digit. A value with spaces or special characters (such as `&` or `;`) is stored single-quoted, as the dashboard does, because Square Cloud injects the variables every time the application starts; a value already quoted is kept as sent. A reference to another variable (`$HOST`, `${HOST}`, alone or inside double quotes) keeps working; command substitution (`$(...)`, backticks) is stored as plain text. The 4096-character limit counts the value, not the quotes added around it. A value with line breaks (a PEM key) is kept over several lines inside its quotes, as bash reads it.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -4183,16 +4732,27 @@
             "$ref": "#/components/responses/AppNotFound"
           },
           "409": {
-            "description": "Another request is changing this application's environment variables right now.",
+            "description": "Another request is changing this application's environment variables right now (`ENV_BUSY`: try again), or the environment file has a value whose quotes never close (`ENV_FILE_UNPARSEABLE`): it is not rewritten, so it cannot change what the application reads, until a full replace (`PUT`) writes it again.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "ENV_BUSY",
-                  "message": "The environment variables are being changed by another request. Try again in a moment."
+                "examples": {
+                  "busy": {
+                    "value": {
+                      "status": "error",
+                      "code": "ENV_BUSY",
+                      "message": "The environment variables are being changed by another request. Try again in a moment."
+                    }
+                  },
+                  "unparseable": {
+                    "value": {
+                      "status": "error",
+                      "code": "ENV_FILE_UNPARSEABLE",
+                      "message": "The environment file has a value whose quotes never close, so it cannot be changed safely. Replace the whole set (PUT) to rewrite it."
+                    }
+                  }
                 }
               }
             }
@@ -4219,7 +4779,7 @@
           "Environment Variables"
         ],
         "summary": "Replace the entire set of environment variables",
-        "description": "Replaces the application's environment variables with exactly the set provided in the request body. Variables not listed are removed; pass an empty object to wipe all of them.\n\nLimits: up to 256 variables, each key max 1024 chars, each value max 4096 chars.\n\nNames are letters, digits, underscores, dots and hyphens, not starting with a digit. A value with spaces or special characters (such as `&` or `;`) is stored single-quoted, as the dashboard does, because Square Cloud injects the variables every time the application starts; a value already quoted is kept as sent. A reference to another variable (`$HOST`, `${HOST}`, alone or inside double quotes) keeps working; command substitution (`$(...)`, backticks) is stored as plain text. The 4096-character limit counts the value, not the quotes added around it.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Replaces the application's environment variables with exactly the set provided in the request body. Variables not listed are removed; pass an empty object to wipe all of them.\n\nLimits: up to 256 variables, each key max 1024 chars, each value max 4096 chars.\n\nNames are letters, digits, underscores, dots and hyphens, not starting with a digit. A value with spaces or special characters (such as `&` or `;`) is stored single-quoted, as the dashboard does, because Square Cloud injects the variables every time the application starts; a value already quoted is kept as sent. A reference to another variable (`$HOST`, `${HOST}`, alone or inside double quotes) keeps working; command substitution (`$(...)`, backticks) is stored as plain text. The 4096-character limit counts the value, not the quotes added around it. A value with line breaks (a PEM key) is kept over several lines inside its quotes, as bash reads it.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -4376,7 +4936,7 @@
           "File Manager"
         ],
         "summary": "Delete a file from an application",
-        "description": "Removes the file at the given `path`.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Removes the file or folder at the given `path`.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application. A Maintainer cannot delete the restricted files (dotenv files and the manifest), nor a folder that holds one or is too large to check (403 `PERMISSION_DENIED`).",
         "parameters": [
           {
             "name": "appId",
@@ -4616,7 +5176,7 @@
           "File Manager"
         ],
         "summary": "Rename or move a file within an application",
-        "description": "Renames the file at `path` to `to`. Both paths must be valid and distinct.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Renames the file or folder at `path` to `to`. Both paths must be valid and distinct.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application. A Maintainer cannot move the restricted files (dotenv files and the manifest), give a file one of their names, nor move a folder that holds one or is too large to check (403 `PERMISSION_DENIED`).",
         "parameters": [
           {
             "name": "appId",
@@ -4737,7 +5297,7 @@
           "File Manager"
         ],
         "summary": "Create or replace a file in an application",
-        "description": "Writes the provided content to the given path, at most 10 MB. For binary files send `content` base64-encoded with `encoding: \"base64\"`; a UTF-8 string, a byte array or a `{ type: \"Buffer\", data }` object are also accepted. Empty content writes an empty file. Writes to `squarecloud.app` / `squarecloud.config` are parsed as platform config (display name, description, memory, autorestart, subdomain) and trigger plan/quota validation.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 10 writes per 5 seconds per user; config rewrites are additionally limited to 1 request every 15 seconds per user.",
+        "description": "Writes the provided content to the given path, at most 10 MB. For binary files send `content` base64-encoded with `encoding: \"base64\"`; a UTF-8 string, a byte array or a `{ type: \"Buffer\", data }` object are also accepted. Empty content writes an empty file. Writes to `squarecloud.app` / `squarecloud.config` are parsed as platform config (display name, description, memory, autorestart, subdomain) and trigger plan/quota validation. The manifest is the full desired state: the manifest of a website must keep its `SUBDOMAIN` (400 `SUBDOMAIN_REQUIRED`). A refused field changes nothing; when the settings were applied and the file write then fails, the `WRITE_FAILED` answer carries a `message` saying so.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 10 writes per 5 seconds per user; config rewrites are additionally limited to 1 request every 15 seconds per user.",
         "parameters": [
           {
             "name": "appId",
@@ -4891,16 +5451,23 @@
                       "code": "INVALID_SUBDOMAIN"
                     }
                   },
-                  "cannot_set_subdomain": {
+                  "subdomain_required": {
                     "value": {
                       "status": "error",
-                      "code": "CANNOT_SET_SUBDOMAIN"
+                      "code": "SUBDOMAIN_REQUIRED"
                     }
                   },
                   "write_failed": {
                     "value": {
                       "status": "error",
                       "code": "WRITE_FAILED"
+                    }
+                  },
+                  "write_failed_after_settings": {
+                    "value": {
+                      "status": "error",
+                      "code": "WRITE_FAILED",
+                      "message": "The manifest's settings were applied to the application, but the file itself was not written. Write it again."
                     }
                   }
                 }
@@ -4974,7 +5541,7 @@
           "File Manager"
         ],
         "summary": "Read a file from an application",
-        "description": "Returns the file at the given `path` (at most 10 MB). Send `?encoding=base64` to get `{ encoding: \"base64\", data }`, the file as a base64 string.\n\n**Deprecated since 2026-09-27:** without `encoding`, the file comes as a JSON byte array (`{ type: \"Buffer\", data: number[] }`, about 3.5x the file size) and the response carries `Deprecation` and `Sunset` headers. That shape will be removed on 2027-03-27, when base64 becomes the default; send `?encoding=base64` now.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Returns the file at the given `path` (at most 10 MB). Send `?encoding=base64` to get `{ encoding: \"base64\", data }`, the file as a base64 string.\n\n**Deprecated since 2026-09-27:** without `encoding`, the file comes as a JSON byte array (`{ type: \"Buffer\", data: number[] }`, about 3.5x the file size) and the response carries `Deprecation` and `Sunset` headers. That shape will be removed on 2027-03-27, when base64 becomes the default; send `?encoding=base64` now.\n\nAn account reads a few files at a time: past that, a read sent while the others are still running answers 429 `RATE_LIMITED`.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -5805,7 +6372,7 @@
           "Network"
         ],
         "summary": "Set or remove the application's custom domain",
-        "description": "Sets or removes the application's custom domain. Pass `custom: \"@\"` to remove the existing custom domain. Replacing an existing domain releases the previous one before attaching the new one, unless another application of the account still uses it.\n\nAvailable only on Standard, Pro, and Enterprise plans. The new domain must be a fully qualified domain name and cannot be a Square Cloud domain. The same account may attach one domain to multiple applications (load balancing): up to 2 applications on Standard, 5 on Pro, and 10 on Enterprise. A domain attached to another account is rejected.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 10 changes per 5 minutes and 50 per day per user.",
+        "description": "Sets or removes the application's custom domain. Pass `custom: \"@\"` to remove the existing custom domain. Replacing an existing domain releases the previous one before attaching the new one, unless another application of the account still uses it.\n\nAttaching is available only on Standard, Pro, and Enterprise plans, and only for a website (an application with a subdomain); removing needs neither. The new domain must be a fully qualified domain name of at most 253 characters (labels of at most 63) and cannot be a Square Cloud domain. The same account may attach one domain to multiple applications (load balancing): up to 2 applications on Standard, 5 on Pro, and 10 on Enterprise. A domain attached to another account is rejected.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application. Attaching a domain the account does not hold yet is rate limited to 10 per 5 minutes and 50 per day per user; adding an application to a load balancer of the account's own domain, re-sending the current domain or removing it does not count. Every call is limited to 30 per 5 minutes per account (the application owner's, shared by the workspace members).",
         "parameters": [
           {
             "name": "appId",
@@ -5861,7 +6428,7 @@
             }
           },
           "400": {
-            "description": "Domain failed validation, or is a Square Cloud domain.",
+            "description": "Domain failed validation, is a Square Cloud domain, or the application is not a website (it has no subdomain).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5872,6 +6439,13 @@
                     "value": {
                       "status": "error",
                       "code": "INVALID_DOMAIN"
+                    }
+                  },
+                  "not_a_website": {
+                    "value": {
+                      "status": "error",
+                      "code": "NOT_A_WEBSITE",
+                      "message": "This application is not a website. Set a subdomain in its config first."
                     }
                   },
                   "reserved_domain": {
@@ -5889,7 +6463,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "description": "The active plan does not include custom domains, or the plan's load-balancer limit for this domain was reached. A workspace member whose role does not allow this gets `PERMISSION_DENIED`. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "description": "Attaching a domain on a plan that does not include custom domains, or the plan's load-balancer limit for this domain was reached. A workspace member whose role does not allow this gets `PERMISSION_DENIED`. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5984,7 +6558,7 @@
         ],
         "responses": {
           "200": {
-            "description": "DNS records the user must add at their registrar. Each entry has a `type` (`txt` or `cname`), a `name`, a `value`, and an edge-provider `status` (e.g. `pending`, `pending_validation`, `active`). Returns the routing `cname` pointing at `cname.squareweb.app` first, then the ownership `txt` while ownership is unverified, then one `txt` per SSL validation token (`_acme-challenge`; some certificate authorities issue two tokens under the same name, and both are required). The `cname` and ownership `txt` carry the hostname status, each SSL `txt` the certificate status; the domain is fully set up when every record without `fallback` is `active`. A record that is not `active` may carry `errors`: the edge provider's own reasons it is not validated yet. Last, flagged `fallback: true`, comes the DCV delegation: one `_acme-challenge` `cname` the owner may create INSTEAD of the SSL `txt` records (never both), which keeps working across certificate renewals. When the edge cannot be read, the last records read for the same domain (up to 6 hours old); an empty array when there are none or the custom hostname is not registered there yet.",
+            "description": "DNS records the user must add at their registrar. Each entry has a `type` (`txt` or `cname`), a `name`, a `value`, and an edge-provider `status` (e.g. `pending`, `pending_validation`, `active`). Returns the routing `cname` pointing at `cname.squareweb.app` first, then the ownership `txt` while ownership is unverified, then one `txt` per SSL validation token (`_acme-challenge`; some certificate authorities issue two tokens under the same name, and both are required). The `cname` and ownership `txt` carry the hostname status, each SSL `txt` the certificate status; the domain is fully set up when every record without `fallback` or `optional` is `active`. A record that is not `active` may carry `errors`: the edge provider's own reasons it is not validated yet. A `txt` that is not `active` may carry `observed`, what public DNS holds under its name (`match`, `mismatch`, `absent`). When the domain reaches the edge through a proxy of the owner's own that already serves HTTPS (their Cloudflare's orange cloud), the traffic `cname` carries `proxied: true` and the SSL `txt` records `optional: true`: the domain is then set up once the `cname` is `active`. Last, flagged `fallback: true`, comes the DCV delegation: one `_acme-challenge` `cname` the owner may create INSTEAD of the SSL `txt` records (never both), which keeps working across certificate renewals. When the edge cannot be read, the last records read for the same domain (up to 6 hours old); an empty array when there are none or the custom hostname is not registered there yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6589,6 +7163,302 @@
         "x-scope": "apps:read"
       }
     },
+    "/v2/apps/{appId}/network/outbound": {
+      "get": {
+        "operationId": "getAppNetworkOutboundByAppId",
+        "tags": [
+          "Network"
+        ],
+        "summary": "List who the application connected to in the last 15 minutes",
+        "description": "The application's outbound connections of the last 15 minutes, one row per hostname (up to 64, the rest counted in `other`), as Square Shield saw them on the node: the platform when known (`discord`), where the name came from (`sni`, `quic` or `ech` from the client's hello, `dns`, or `ip` when there was none), the protocol, new connections, the estimated requests per second and the bytes sent (`null` outside the destinations Square Shield watches), first and last seen, and up to 3 destination addresses. `approx: true` marks an approximate count. Plus the connections per minute. A stopped application answers an empty `hosts`.\n\nThis is the other direction of `GET /v2/apps/:appId/network/logs`, which shows the requests that reach the application through the edge. 409 `OUTBOUND_UNAVAILABLE` when the capture is off on the application's node.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 10 calls per minute per application.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "description": "Application identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared application.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The last 15 minutes of outbound connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "response"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "success"
+                    },
+                    "response": {
+                      "type": "object",
+                      "required": [
+                        "window",
+                        "hosts",
+                        "other",
+                        "connections_per_minute"
+                      ],
+                      "properties": {
+                        "window": {
+                          "type": "object",
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "properties": {
+                            "from": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "hosts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "host",
+                              "platform",
+                              "source",
+                              "protocol",
+                              "connections",
+                              "requests_per_second",
+                              "bytes_out",
+                              "first_seen",
+                              "last_seen",
+                              "destinations",
+                              "approx"
+                            ],
+                            "properties": {
+                              "host": {
+                                "type": "string",
+                                "description": "Hostname, or the bare IP when `source` is `ip`."
+                              },
+                              "platform": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "A platform Square Shield knows, e.g. `discord`."
+                              },
+                              "source": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "sni",
+                                  "quic",
+                                  "ech",
+                                  "dns",
+                                  "ip",
+                                  null
+                                ]
+                              },
+                              "protocol": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "tcp",
+                                  "quic",
+                                  null
+                                ]
+                              },
+                              "connections": {
+                                "type": "integer",
+                                "description": "New connections in the window."
+                              },
+                              "requests_per_second": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "Estimated; watched destinations only."
+                              },
+                              "bytes_out": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "description": "Bytes sent; watched destinations only."
+                              },
+                              "first_seen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "last_seen": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "destinations": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Up to 3 `ip:port`. Behind a `squareweb.app` or `squarecloud.app` name an IPv4 address shows only its first and last octets (`104.XXX.XXX.191:443`)."
+                              },
+                              "approx": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "other": {
+                          "type": "object",
+                          "required": [
+                            "hosts",
+                            "connections"
+                          ],
+                          "properties": {
+                            "hosts": {
+                              "type": "integer"
+                            },
+                            "connections": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "connections_per_minute": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "at",
+                              "count"
+                            ],
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": "success",
+                  "response": {
+                    "window": {
+                      "from": "2026-11-25T14:05:00.000Z",
+                      "to": "2026-11-25T14:20:00.000Z"
+                    },
+                    "hosts": [
+                      {
+                        "host": "discord.com",
+                        "platform": "discord",
+                        "source": "sni",
+                        "protocol": "tcp",
+                        "connections": 42,
+                        "requests_per_second": 11.8,
+                        "bytes_out": 1843200,
+                        "first_seen": "2026-11-25T14:05:02.000Z",
+                        "last_seen": "2026-11-25T14:19:58.000Z",
+                        "destinations": [
+                          "162.159.135.232:443"
+                        ],
+                        "approx": false
+                      }
+                    ],
+                    "other": {
+                      "hosts": 12,
+                      "connections": 31
+                    },
+                    "connections_per_minute": [
+                      {
+                        "at": "2026-11-25T14:05:00.000Z",
+                        "count": 3
+                      },
+                      {
+                        "at": "2026-11-25T14:06:00.000Z",
+                        "count": 5
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessDenied"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenWorkspace"
+          },
+          "404": {
+            "$ref": "#/components/responses/AppNotFound"
+          },
+          "409": {
+            "description": "The capture of outbound connections is off on the application's node.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "OUTBOUND_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedSpecific"
+          },
+          "500": {
+            "description": "The node could not read the connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "OUTBOUND_FAILED"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/DatabaseUnavailable"
+          }
+        },
+        "x-scope": "apps:read",
+        "x-workspace-permission": "view_shield_hosts"
+      }
+    },
     "/v2/apps/{appId}/network/performance": {
       "get": {
         "operationId": "getAppNetworkPerformanceByAppId",
@@ -7063,6 +7933,20 @@
               }
             }
           },
+          "400": {
+            "description": "The application has no domain (a bot or worker): there is no edge cache to purge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "NO_DOMAIN"
+                }
+              }
+            }
+          },
           "401": {
             "$ref": "#/components/responses/AccessDenied"
           },
@@ -7197,7 +8081,7 @@
           "Lifecycle"
         ],
         "summary": "Restart an application",
-        "description": "Restarts an application: stops it and starts it again. The restart can fail, for example when the application does not come back up; check its status and logs, and start it again if needed.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 restart per 3s per app and to 20 actions per 15s per user.",
+        "description": "Restarts an application: stops it and starts it again. The restart can fail, for example when the application does not come back up; check its status and logs, and start it again if needed.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 restart per 3s per app and to 20 restarts per 15s per user (each action counted apart).",
         "parameters": [
           {
             "name": "appId",
@@ -7310,7 +8194,18 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The application's node did not answer in time or could not be reached. The action may still run: check the status before retrying. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "ACTION_FAILED"
+                }
+              }
+            }
           }
         },
         "x-scope": "apps:control",
@@ -7324,7 +8219,7 @@
           "Snapshots"
         ],
         "summary": "List snapshots for an application",
-        "description": "Lists the application's stored snapshots. The result is cached for 30 minutes per (owner, application).\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Lists the application's stored snapshots. The result is cached for 45 minutes per (owner, application).\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -7418,7 +8313,7 @@
           "Snapshots"
         ],
         "summary": "Create a new snapshot of an application",
-        "description": "Captures a snapshot of the application and returns a signed download URL valid for 1 hour (to a caller that can read snapshots: a key without `snapshots:read` gets an empty `response`).\n\nThe snapshot has a soft deadline: if it finishes within ~90s the response carries the signed URL. Otherwise the route answers `202 SNAPSHOT_PROCESSING` while it keeps generating in the background — expected for large apps, not a failure. Poll the snapshot listing (`GET /v2/apps/:appId/snapshots`) ~2min later instead of re-posting.\n\nRate limits: 1 snapshot per 5s per user, 1 snapshot per 3min per application, and the plan's daily snapshot quota per owner.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Captures a snapshot of the application and returns a signed download URL valid for 1 hour (to a caller that can read snapshots: a key without `snapshots:read` gets an empty `response`).\n\nThe snapshot has a soft deadline: if it finishes within ~90s the response carries the signed URL. Otherwise the route answers `202 SNAPSHOT_PROCESSING` while it keeps generating in the background — expected for large apps, not a failure. Poll the snapshot listing (`GET /v2/apps/:appId/snapshots`) ~2min later instead of re-posting.\n\nRate limits: 1 snapshot per 5s per user, 1 snapshot per 3min per application, and the plan's daily snapshot quota per owner.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -7433,7 +8328,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Snapshot created. `url` is a signed download URL valid for 1 hour, returned only to a caller that can read snapshots (a session, or a key with `snapshots:read`): a key without it gets an empty `response`.",
+            "description": "Snapshot created. `url` is a signed download URL valid for 1 hour, returned only to a caller that can read snapshots (a session, or a key with `snapshots:read`): a key without it gets an empty `response`. The link downloads this snapshot's version only, never a newer one written to the same name; `response` is also empty in the rare case the storage could not confirm that version (the snapshot is in the listing all the same).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7635,7 +8530,7 @@
           }
         },
         "x-scope": "snapshots:read",
-        "x-workspace-permission": "manage_snapshots"
+        "x-workspace-permission": "restore_snapshots"
       },
       "post": {
         "operationId": "postAppSnapshotsRestoreByAppId",
@@ -7643,7 +8538,7 @@
           "Snapshots"
         ],
         "summary": "Restore an application snapshot",
-        "description": "Restores the application to a previous snapshot identified by `snapshotId` (the `name` from the snapshot listing: the app id, optionally suffixed with `_<runtime>` and `_<origin>`) and `versionId` (snapshot version identifier from the snapshot listing).\n\nRate limits: 1 restore per 60s per user and 1 restore per 120s per application.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
+        "description": "Restores the application to a previous snapshot identified by `snapshotId` (the `name` from the snapshot listing: the app id, optionally suffixed with `_<runtime>` and `_<origin>`) and `versionId` (snapshot version identifier from the snapshot listing).\n\nRate limits: 1 restore per 60s per account (a workspace member has their own, apart from the owner's) and 1 restore per 120s per application, and per owner as many restores a day as the plan's daily snapshots (counted apart from them, applications and databases together).\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared application.",
         "parameters": [
           {
             "name": "appId",
@@ -7802,7 +8697,7 @@
             }
           },
           "409": {
-            "description": "A restore or a snapshot of this resource is already running. Wait for it to finish, then try again.",
+            "description": "A restore or a snapshot of this resource is already running: wait for it to finish, then try again. Or Square Shield suspends the application (`CONTAINER_TEMPORARILY_SUSPENDED`, refused before any file changes: a restore ends with a start): try again later.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7820,6 +8715,12 @@
                       "status": "error",
                       "code": "SNAPSHOT_IN_PROGRESS"
                     }
+                  },
+                  "suspended": {
+                    "value": {
+                      "status": "error",
+                      "code": "CONTAINER_TEMPORARILY_SUSPENDED"
+                    }
                   }
                 }
               }
@@ -7829,28 +8730,60 @@
             "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimitedSpecific"
+            "description": "Rate limit hit. `code: KEEP_CALM` covers the short-term limits (1r/60s per account, 1r/120s per application): back off and retry. `code: DAILY_RESTORES_LIMIT_REACHED` means the owner used the day's restores (as many as the plan's daily snapshots): retrying is useless until the window's first restore is 24 hours old.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "short_term": {
+                    "summary": "Per-account / per-application cooldown",
+                    "value": {
+                      "status": "error",
+                      "code": "KEEP_CALM",
+                      "message": "A restore was requested recently on this account. Please wait 60 seconds before trying again."
+                    }
+                  },
+                  "daily_quota": {
+                    "summary": "Daily restores reached",
+                    "value": {
+                      "status": "error",
+                      "code": "DAILY_RESTORES_LIMIT_REACHED",
+                      "message": "You are being rate limited for daily restores. 8r/24h"
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "description": "The node is under maintenance; try again in a few minutes. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "description": "The node is under maintenance, or the snapshot storage could not be reached to check the snapshot (`SNAPSHOTS_UNAVAILABLE`: it is not gone); try again in a few minutes. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "CLUSTER_MAINTENANCE_TRY_LATER"
+                "examples": {
+                  "maintenance": {
+                    "value": {
+                      "status": "error",
+                      "code": "CLUSTER_MAINTENANCE_TRY_LATER"
+                    }
+                  },
+                  "storage": {
+                    "value": {
+                      "status": "error",
+                      "code": "SNAPSHOTS_UNAVAILABLE"
+                    }
+                  }
                 }
               }
             }
           }
         },
         "x-scope": "snapshots:write",
-        "x-workspace-permission": "manage_snapshots"
+        "x-workspace-permission": "restore_snapshots"
       }
     },
     "/v2/apps/{appId}/start": {
@@ -7860,7 +8793,7 @@
           "Lifecycle"
         ],
         "summary": "Start an application",
-        "description": "Starts a stopped application. An application that is already running answers 409 `CONTAINER_ALREADY_STARTED`.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 start per 3s per app and to 20 actions per 15s per user.",
+        "description": "Starts a stopped application. An application that is already running answers 409 `CONTAINER_ALREADY_STARTED`.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 start per 3s per app and to 20 starts per 15s per user (each action counted apart).",
         "parameters": [
           {
             "name": "appId",
@@ -7973,7 +8906,18 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The application's node did not answer in time or could not be reached. The action may still run: check the status before retrying. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "ACTION_FAILED"
+                }
+              }
+            }
           }
         },
         "x-scope": "apps:control",
@@ -8046,7 +8990,8 @@
                       "total": "12MB ↑ 8MB ↓",
                       "now": "0KB ↑ 0KB ↓"
                     },
-                    "uptime": 1716000000000
+                    "uptime": 1716000000000,
+                    "restoring": false
                   }
                 }
               }
@@ -8102,7 +9047,7 @@
           "Lifecycle"
         ],
         "summary": "Stop an application",
-        "description": "Stops a running application. An application that is already stopped answers 409 `CONTAINER_ALREADY_STOPPED`.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 stop per 3s per app and to 20 actions per 15s per user.",
+        "description": "Stops a running application. An application that is already stopped answers 409 `CONTAINER_ALREADY_STOPPED`.\n\nRequires the workspace Manager, Maintainer, or Administrator role (or ownership) when called against a workspace-shared application. Rate limited to 1 stop per 3s per app and to 20 stops per 15s per user (each action counted apart).",
         "parameters": [
           {
             "name": "appId",
@@ -8215,7 +9160,18 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The application's node did not answer in time or could not be reached. The action may still run: check the status before retrying. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "ACTION_FAILED"
+                }
+              }
+            }
           }
         },
         "x-scope": "apps:control",
@@ -8229,7 +9185,7 @@
           "DB Lifecycle"
         ],
         "summary": "Create a new database",
-        "description": "Provisions a database (MongoDB, MySQL, Redis, Postgres, etc.), allocates a public DNS record (`square-cloud-db-<id>.squareweb.app`) pointing to it, and returns the connection URL once.\n\nAvailable only on Standard, Pro, and Enterprise plans. Memory must be at least the minimum required by the database type and not exceed the caller's available memory.\n\nRate limited to 1 creation every 3 seconds per user.",
+        "description": "Provisions a database (MongoDB, MySQL, Redis, Postgres, etc.), allocates a public DNS record (`square-cloud-db-<id>.squareweb.app`) pointing to it, and returns the connection URL once.\n\nAvailable only on Standard, Pro, and Enterprise plans. Memory must be at least the minimum required by the database type, at most 32768 MB, and not exceed the caller's available memory.\n\nRate limited to 1 creation every 3 seconds per user.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8251,6 +9207,7 @@
                   },
                   "memory": {
                     "type": "integer",
+                    "maximum": 32768,
                     "description": "Allocated memory in MB."
                   },
                   "type": {
@@ -8435,10 +9392,22 @@
           "DB Lifecycle"
         ],
         "summary": "List runtime stats for every database",
-        "description": "Returns live runtime stats (CPU, RAM, network, uptime) for every database owned by the caller.\n\nRate limited to 15 requests per 60s per user.",
+        "description": "Returns live runtime stats (CPU, RAM, network, uptime) for every database owned by the caller, or scoped to the workspace passed via `workspaceId`.\n\nRate limited to 15 requests per 60s per user.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": false,
+            "description": "Limit the listing to databases shared in this workspace.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{12}4[a-f0-9]{3}[89ab][a-f0-9]{3}[a-f0-9]{12}$"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Compact runtime stats for every database owned by the caller.",
+            "description": "Compact runtime stats for every database in the requested scope.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8485,15 +9454,25 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The database does not exist or is not owned by the caller.",
+            "description": "Database or workspace not found.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "DATABASE_NOT_FOUND"
+                "examples": {
+                  "database": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASE_NOT_FOUND"
+                    }
+                  },
+                  "workspace": {
+                    "value": {
+                      "status": "error",
+                      "code": "WORKSPACE_NOT_FOUND"
+                    }
+                  }
                 }
               }
             }
@@ -8524,10 +9503,10 @@
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -8585,16 +9564,26 @@
             }
           },
           "409": {
-            "description": "A snapshot restore is running on the database. Nothing was deleted; retry once the restore finishes.",
+            "description": "A snapshot restore or a version upgrade is running on the database. Nothing was deleted; retry once it finishes.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "RESTORE_IN_PROGRESS",
-                  "message": "A restore operation is currently in progress for this database."
+                "examples": {
+                  "restore": {
+                    "value": {
+                      "status": "error",
+                      "code": "RESTORE_IN_PROGRESS",
+                      "message": "A restore operation is currently in progress for this database."
+                    }
+                  },
+                  "upgrade": {
+                    "value": {
+                      "status": "error",
+                      "code": "UPGRADE_IN_PROGRESS"
+                    }
+                  }
                 }
               }
             }
@@ -8617,16 +9606,16 @@
           "DB Lifecycle"
         ],
         "summary": "Get database information",
-        "description": "Returns the database identity, region, type, allocated memory, and connection port.",
+        "description": "Returns the database identity, region, type, allocated memory, and connection port. A workspace member whose role does not reach the database's data (Viewer, Manager) gets no `port`.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -8705,16 +9694,16 @@
           "DB Lifecycle"
         ],
         "summary": "Update a database's name or memory",
-        "description": "Updates the database's display name or allocated memory. At least one of `name` or `ram` must be present in the request body.\n\nRate limited to 1 update every 5 seconds per user.",
+        "description": "Updates the database's display name or allocated memory. At least one of `name` or `ram` must be present in the request body. Memory must be at least the minimum required by the database type, as on creation.\n\nRate limited to 1 update every 5 seconds per user.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -8733,6 +9722,7 @@
                   },
                   "ram": {
                     "type": "integer",
+                    "maximum": 32768,
                     "description": "Allocated memory in MB."
                   }
                 }
@@ -8814,6 +9804,30 @@
               }
             }
           },
+          "409": {
+            "description": "The database is being upgraded or restored from a snapshot. Nothing was changed; try again once it finishes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "upgrade": {
+                    "value": {
+                      "status": "error",
+                      "code": "UPGRADE_IN_PROGRESS"
+                    }
+                  },
+                  "restore": {
+                    "value": {
+                      "status": "error",
+                      "code": "RESTORE_IN_PROGRESS"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -8821,7 +9835,7 @@
             "$ref": "#/components/responses/RateLimitedSpecific"
           },
           "500": {
-            "description": "The memory update could not be applied.",
+            "description": "The memory update could not be applied or confirmed. Retrying with the same `ram` settles it; until then the account counts the larger of the two sizes.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8848,16 +9862,16 @@
           "Credentials"
         ],
         "summary": "Download the TLS certificate for the database",
-        "description": "Returns the database's TLS file, base64-encoded: a PEM holding the private key followed by the certificate. The database must be running.",
+        "description": "Returns the database's TLS file, base64-encoded: a PEM holding the private key followed by the certificate. The database must be running.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -8924,7 +9938,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -8950,7 +9964,8 @@
             "$ref": "#/components/responses/DatabaseUnavailable"
           }
         },
-        "x-scope": "databases:credentials"
+        "x-scope": "databases:credentials",
+        "x-workspace-permission": "access_database_data"
       }
     },
     "/v2/databases/{databaseId}/credentials/reset": {
@@ -8960,16 +9975,16 @@
           "Credentials"
         ],
         "summary": "Reset the database password or TLS certificate",
-        "description": "Rotates either the access password or the TLS certificate of the database. The database must be running.\n\nResetting `password` returns the new password once; resetting `certificate` returns success and the new certificate is fetched separately via `/credentials/certificate`.\n\nRate limited to 1 reset every 3 seconds per user.",
+        "description": "Rotates either the access password or the TLS certificate of the database. The database must be running.\n\nResetting `password` returns the new password once; resetting `certificate` returns success and the new certificate is fetched separately via `/credentials/certificate`.\n\nA certificate reset restarts the database. So does a password reset on Redis, which reads its password only when it starts: it is offline for a few seconds, and its open connections close. On MySQL, PostgreSQL and MongoDB the new password applies at once to new connections, while connections already open keep the old password until they close or the database restarts: after a leak, restart the database to end them.\n\nRate limited to 1 reset every 3 seconds per user.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -9071,7 +10086,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -9083,6 +10098,30 @@
                 "example": {
                   "status": "error",
                   "code": "DATABASE_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The database is being upgraded or restored from a snapshot. Nothing was rotated; try again once it finishes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "upgrade": {
+                    "value": {
+                      "status": "error",
+                      "code": "UPGRADE_IN_PROGRESS"
+                    }
+                  },
+                  "restore": {
+                    "value": {
+                      "status": "error",
+                      "code": "RESTORE_IN_PROGRESS"
+                    }
+                  }
                 }
               }
             }
@@ -9111,7 +10150,8 @@
             "$ref": "#/components/responses/DatabaseUnavailable"
           }
         },
-        "x-scope": "databases:credentials"
+        "x-scope": "databases:credentials",
+        "x-workspace-permission": "reset_database"
       }
     },
     "/v2/databases/{databaseId}/metrics": {
@@ -9121,16 +10161,16 @@
           "DB Lifecycle"
         ],
         "summary": "Get the database metrics history",
-        "description": "Returns up to 288 points (24h sampled every 5 minutes) of CPU, RAM, network, disk I/O and storage usage for the database, newest first. On Pro and Enterprise plans, `range=7d` returns up to 168 hourly points (7 days) with the hour's average (`cpu`, `ram`) and peak (`cpu_max`, `ram_max`); other plans get the 24h answer instead. Cached for 2.5 minutes per (user, database), 10 minutes for 7d.\n\nEach point: `cpu` (% of the plan's CPU), `ram` (MB), `net` = [bytes received, bytes sent] and `disk` = [bytes read, bytes written], both cumulative since the container started (a value lower than the previous point means it restarted; `disk` is null on a point without a reading), and `storage` = bytes the container's disk holds (null without a reading).\n\nRate limited to 10 requests per 5s per user, with a 60s block on the cap.",
+        "description": "Returns up to 288 points (24h sampled every 5 minutes) of CPU, RAM, network, disk I/O and storage usage for the database, newest first. On Pro and Enterprise plans, `range=7d` returns up to 168 hourly points (7 days) with the hour's average (`cpu`, `ram`) and peak (`cpu_max`, `ram_max`); other plans get the 24h answer instead. Cached for 2.5 minutes per (owner, database), 10 minutes for 7d.\n\nEach point: `cpu` (% of the plan's CPU), `ram` (MB), `net` = [bytes received, bytes sent] and `disk` = [bytes read, bytes written], both cumulative since the container started (a value lower than the previous point means it restarted; `disk` is null on a point without a reading), and `storage` = bytes the container's disk holds (null without a reading).\n\nRate limited to 10 requests per 5s per user, with a 60s block on the cap.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           },
           {
@@ -9275,16 +10315,16 @@
           "Database Snapshots"
         ],
         "summary": "List snapshots for a database",
-        "description": "Lists the stored snapshots for the given database. Cached for 30 minutes per (user, database).",
+        "description": "Lists the stored snapshots for the given database. Cached for 45 minutes per (owner, database).\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -9334,7 +10374,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -9371,7 +10411,8 @@
             }
           }
         },
-        "x-scope": "snapshots:read"
+        "x-scope": "snapshots:read",
+        "x-workspace-permission": "access_database_data"
       },
       "post": {
         "operationId": "postDatabaseSnapshotsByDatabaseId",
@@ -9379,22 +10420,22 @@
           "Database Snapshots"
         ],
         "summary": "Create a new snapshot of a database",
-        "description": "Captures a snapshot of the database and returns a signed download URL valid for 1 hour (to a caller that can read snapshots: a key without `snapshots:read` gets an empty `response`).\n\nThe snapshot has a soft deadline: if it finishes within ~90s the response carries the signed URL. Otherwise the route answers `202 SNAPSHOT_PROCESSING` while it keeps generating in the background — expected for large databases, not a failure. Poll the snapshot listing (`GET /v2/databases/:databaseId/snapshots`) ~2min later instead of re-posting.\n\nRate limits: 1 snapshot per 5s per user, 1 snapshot per 3min per database, and the plan's daily snapshot quota per user.",
+        "description": "Captures a snapshot of the database and returns a signed download URL valid for 1 hour (to a caller that can read snapshots: a key without `snapshots:read` gets an empty `response`).\n\nThe snapshot has a soft deadline: if it finishes within ~90s the response carries the signed URL. Otherwise the route answers `202 SNAPSHOT_PROCESSING` while it keeps generating in the background — expected for large databases, not a failure. Poll the snapshot listing (`GET /v2/databases/:databaseId/snapshots`) ~2min later instead of re-posting.\n\nRate limits: 1 snapshot per 5s per user, 1 snapshot per 3min per database, and the plan's daily snapshot quota per owner.\n\nRequires the workspace Maintainer or Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Snapshot created. `url` is a signed download URL valid for 1 hour, returned only to a caller that can read snapshots (a session, or a key with `snapshots:read`): a key without it gets an empty `response`.",
+            "description": "Snapshot created. `url` is a signed download URL valid for 1 hour, returned only to a caller that can read snapshots (a session, or a key with `snapshots:read`): a key without it gets an empty `response`. The link downloads this snapshot's version only, never a newer one written to the same name; `response` is also empty in the rare case the storage could not confirm that version (the snapshot is in the listing all the same).",
             "content": {
               "application/json": {
                 "schema": {
@@ -9450,7 +10491,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database is not owned by the caller, or the snapshot could not be captured.",
@@ -9477,15 +10518,25 @@
             }
           },
           "409": {
-            "description": "A snapshot restore is running on the database; try again once it finishes.",
+            "description": "A snapshot restore or a version upgrade is running on the database; try again once it finishes.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "RESTORE_IN_PROGRESS"
+                "examples": {
+                  "restore": {
+                    "value": {
+                      "status": "error",
+                      "code": "RESTORE_IN_PROGRESS"
+                    }
+                  },
+                  "upgrade": {
+                    "value": {
+                      "status": "error",
+                      "code": "UPGRADE_IN_PROGRESS"
+                    }
+                  }
                 }
               }
             }
@@ -9533,7 +10584,8 @@
             }
           }
         },
-        "x-scope": "snapshots:write"
+        "x-scope": "snapshots:write",
+        "x-workspace-permission": "access_database_data"
       }
     },
     "/v2/databases/{databaseId}/snapshots/restore": {
@@ -9543,16 +10595,16 @@
           "Database Snapshots"
         ],
         "summary": "Get the state of a database snapshot restore",
-        "description": "Progress and outcome of the database's last snapshot restore, as reported by its node: `queued`/`running` (with the current `step`) while it runs, then `success` or `error` (with `code`) for an hour after it ends. `none` when there is no recent restore.\n\nRate limited to 30 requests per 60s per user.",
+        "description": "Progress and outcome of the database's last snapshot restore, as reported by its node: `queued`/`running` (with the current `step`) while it runs, then `success` or `error` (with `code`) for an hour after it ends. `none` when there is no recent restore.\n\nRate limited to 30 requests per 60s per user.\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -9581,7 +10633,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -9607,7 +10659,8 @@
             "$ref": "#/components/responses/DatabaseUnavailable"
           }
         },
-        "x-scope": "snapshots:read"
+        "x-scope": "snapshots:read",
+        "x-workspace-permission": "restore_snapshots"
       },
       "post": {
         "operationId": "postDatabaseSnapshotsRestoreByDatabaseId",
@@ -9615,16 +10668,16 @@
           "Database Snapshots"
         ],
         "summary": "Restore a database from a snapshot",
-        "description": "Restores the database from a previous snapshot identified by `snapshotId` and `versionId`. The snapshot's database type must match the target database type.\n\nRate limits: 1 restore per 60s per user and 1 restore per 120s per database.",
+        "description": "Restores the database from a previous snapshot identified by `snapshotId` and `versionId`. The snapshot's database type must match the target database type.\n\nRate limits: 1 restore per 60s per account (a workspace member has their own, apart from the owner's) and 1 restore per 120s per database, and per owner as many restores a day as the plan's daily snapshots (counted apart from them, applications and databases together).\n\nRequires the workspace Administrator role (or ownership) when called against a workspace-shared database.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -9729,10 +10782,10 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
-            "description": "The snapshot does not exist (or belongs to another database a key restricted to other resources cannot reach), the database is not owned by the caller, or the restore was rejected.",
+            "description": "The snapshot does not exist (or belongs to another database this credential cannot reach: a key restricted to other resources, or a workspace member), the database is not owned by the caller, or the restore was rejected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9780,7 +10833,7 @@
             }
           },
           "409": {
-            "description": "A restore or a snapshot of this resource is already running. Wait for it to finish, then try again.",
+            "description": "A restore or a snapshot of this resource is already running, or the database is being moved to a new version (`UPGRADE_IN_PROGRESS`, nothing restored). Wait for it to finish, then try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9798,6 +10851,12 @@
                       "status": "error",
                       "code": "SNAPSHOT_IN_PROGRESS"
                     }
+                  },
+                  "upgrade": {
+                    "value": {
+                      "status": "error",
+                      "code": "UPGRADE_IN_PROGRESS"
+                    }
                   }
                 }
               }
@@ -9807,27 +10866,60 @@
             "$ref": "#/components/responses/PayloadTooLarge"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimitedSpecific"
+            "description": "Rate limit hit. `code: KEEP_CALM` covers the short-term limits (1r/60s per account, 1r/120s per database): back off and retry. `code: DAILY_RESTORES_LIMIT_REACHED` means the owner used the day's restores (as many as the plan's daily snapshots): retrying is useless until the window's first restore is 24 hours old.",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "short_term": {
+                    "summary": "Per-account / per-database cooldown",
+                    "value": {
+                      "status": "error",
+                      "code": "KEEP_CALM",
+                      "message": "A restore was requested recently on this account. Please wait 60 seconds before trying again."
+                    }
+                  },
+                  "daily_quota": {
+                    "summary": "Daily restores reached",
+                    "value": {
+                      "status": "error",
+                      "code": "DAILY_RESTORES_LIMIT_REACHED",
+                      "message": "You are being rate limited for daily restores. 8r/24h"
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "description": "The node is under maintenance; try again in a few minutes. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "description": "The node is under maintenance, or the snapshot storage could not be reached to check the snapshot (`SNAPSHOTS_UNAVAILABLE`: it is not gone); try again in a few minutes. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "CLUSTER_MAINTENANCE_TRY_LATER"
+                "examples": {
+                  "maintenance": {
+                    "value": {
+                      "status": "error",
+                      "code": "CLUSTER_MAINTENANCE_TRY_LATER"
+                    }
+                  },
+                  "storage": {
+                    "value": {
+                      "status": "error",
+                      "code": "SNAPSHOTS_UNAVAILABLE"
+                    }
+                  }
                 }
               }
             }
           }
         },
-        "x-scope": "snapshots:write"
+        "x-scope": "snapshots:write",
+        "x-workspace-permission": "restore_snapshots"
       }
     },
     "/v2/databases/{databaseId}/start": {
@@ -9837,16 +10929,16 @@
           "DB Lifecycle"
         ],
         "summary": "Start a database",
-        "description": "Starts a stopped database. Rejected while a snapshot restore is in progress. Rate limited to 1 start per 3s per user.",
+        "description": "Starts a stopped database. Rejected while a snapshot restore is in progress. Rate limited to 1 start per 3s per database and per user.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -9877,7 +10969,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -9955,10 +11047,22 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The database's node did not answer in time or could not be reached. The action may still run: check the status before retrying. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "ACTION_FAILED"
+                }
+              }
+            }
           }
         },
-        "x-scope": "databases:write"
+        "x-scope": "databases:write",
+        "x-workspace-permission": "control_databases"
       }
     },
     "/v2/databases/{databaseId}/status": {
@@ -9974,10 +11078,10 @@
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           },
           {
@@ -10040,15 +11144,25 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "The database does not exist or is not owned by the caller.",
+            "description": "Database or workspace not found.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 },
-                "example": {
-                  "status": "error",
-                  "code": "DATABASE_NOT_FOUND"
+                "examples": {
+                  "database": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASE_NOT_FOUND"
+                    }
+                  },
+                  "workspace": {
+                    "value": {
+                      "status": "error",
+                      "code": "WORKSPACE_NOT_FOUND"
+                    }
+                  }
                 }
               }
             }
@@ -10073,16 +11187,16 @@
           "DB Lifecycle"
         ],
         "summary": "Stop a database",
-        "description": "Stops a running database. Rejected while a snapshot restore is in progress. Rate limited to 1 stop per 3s per user.",
+        "description": "Stops a running database. Rejected while a snapshot restore is in progress. Rate limited to 1 stop per 3s per database and per user.",
         "parameters": [
           {
             "name": "databaseId",
             "in": "path",
             "required": true,
-            "description": "Database identifier.",
+            "description": "Database identifier. Optionally suffixed with -<workspaceId> to act on a workspace-shared database.",
             "schema": {
               "type": "string",
-              "pattern": "^[a-f0-9]{32}$"
+              "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
             }
           }
         ],
@@ -10113,7 +11227,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "$ref": "#/components/responses/ForbiddenWorkspace"
           },
           "404": {
             "description": "The database does not exist or is not owned by the caller.",
@@ -10191,10 +11305,22 @@
             "$ref": "#/components/responses/InternalServerError"
           },
           "503": {
-            "$ref": "#/components/responses/DatabaseUnavailable"
+            "description": "The database's node did not answer in time or could not be reached. The action may still run: check the status before retrying. `DATABASE_UNAVAILABLE` is also possible while the platform database is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "ACTION_FAILED"
+                }
+              }
+            }
           }
         },
-        "x-scope": "databases:write"
+        "x-scope": "databases:write",
+        "x-workspace-permission": "control_databases"
       }
     },
     "/v2/git/webhook/{webhook}": {
@@ -10832,7 +11958,8 @@
                           "available": 12288,
                           "used": 4096
                         },
-                        "duration": 1780615237662
+                        "duration": 1780615237662,
+                        "anchor_day": 4
                       },
                       "created_at": "2024-05-01T12:00:00.000Z"
                     },
@@ -11023,7 +12150,7 @@
           "Workspaces"
         ],
         "summary": "Create a new workspace",
-        "description": "Creates a workspace owned by the authenticated user. Available only on Standard, Pro, and Enterprise plans, up to the plan's maximum workspace count.\n\nThe name must be 1-32 characters (letters, numbers, space, hyphen, or underscore). Rate limited to 1 creation every 10s per user.",
+        "description": "Creates a workspace owned by the authenticated user. Available only on Standard, Pro, and Enterprise plans, up to the plan's maximum workspace count.\n\nThe name must be 1-32 characters (letters with accents, numbers, space, hyphen, or underscore). Rate limited to 1 creation every 10s per user.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11259,7 +12386,7 @@
           "Workspaces"
         ],
         "summary": "List workspaces the authenticated user owns or belongs to",
-        "description": "Returns every workspace where the authenticated user is either the owner or a member, hydrated with members and shared applications.",
+        "description": "Returns every workspace where the authenticated user is either the owner or a member, hydrated with members and shared applications.\n\nRate limited to 30 requests per 60s per user.",
         "responses": {
           "200": {
             "description": "Workspace list. Empty array when the user has no workspaces.",
@@ -11296,7 +12423,8 @@
                           "id": "1234567890",
                           "name": "John Doe",
                           "group": "owner",
-                          "joinedAt": "2025-12-01T00:00:00.000Z"
+                          "joinedAt": "2025-12-01T00:00:00.000Z",
+                          "expires_at": null
                         }
                       ],
                       "applications": [
@@ -11324,7 +12452,227 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "429": {
-            "$ref": "#/components/responses/RateLimited"
+            "$ref": "#/components/responses/RateLimitedSpecific"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DatabaseUnavailable"
+          }
+        },
+        "x-scope": "workspaces:manage"
+      },
+      "patch": {
+        "operationId": "patchWorkspaces",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Update a workspace",
+        "description": "Updates the name and/or the icon of the workspace identified by `workspaceId`. Send at least one of `name` and `icon`. Only the owner can update it. The name must be 1-32 characters (letters with accents, numbers, space, hyphen, or underscore). The icon is `{ name, color }` from the closed lists, or `null` to clear it.\n\nRate limited to 1 update every 10 seconds per user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workspaceId"
+                ],
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "icon": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "required": [
+                      "name",
+                      "color"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "enum": [
+                          "briefcase",
+                          "buildings",
+                          "code",
+                          "terminal",
+                          "rocket",
+                          "robot",
+                          "game-controller",
+                          "storefront",
+                          "shopping-cart",
+                          "globe",
+                          "lightning",
+                          "flask",
+                          "graduation-cap",
+                          "heart",
+                          "music-note",
+                          "camera",
+                          "palette",
+                          "chat-circle",
+                          "users-three",
+                          "shield-check",
+                          "database",
+                          "cpu",
+                          "leaf",
+                          "star"
+                        ]
+                      },
+                      "color": {
+                        "type": "string",
+                        "enum": [
+                          "blue",
+                          "violet",
+                          "pink",
+                          "red",
+                          "orange",
+                          "amber",
+                          "green",
+                          "teal"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Workspace updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "success"
+                    },
+                    "response": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "icon": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "color": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "response"
+                  ]
+                },
+                "example": {
+                  "status": "success",
+                  "response": {
+                    "id": "3f2a9c1e7b4d4e6fa1c28d5e9b0f7a31",
+                    "name": "Acme",
+                    "icon": {
+                      "name": "rocket",
+                      "color": "teal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `workspaceId`, `name` or `icon` is malformed, or neither `name` nor `icon` was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "id": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_ID"
+                    }
+                  },
+                  "name": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_NAME"
+                    }
+                  },
+                  "icon": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_ICON"
+                    }
+                  },
+                  "input": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_INPUT"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessDenied"
+          },
+          "403": {
+            "description": "The API key is restricted to a set of resources that does not cover this workspace. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "RESOURCE_NOT_ALLOWED"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No workspace with that id is owned by the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "WORKSPACE_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedSpecific"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -11351,16 +12699,26 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "workspaceId",
-                  "appId"
+                  "workspaceId"
                 ],
+                "description": "Send `appId` (one application) or `appIds` (1 to 20), never both.",
                 "properties": {
                   "workspaceId": {
                     "type": "string"
                   },
                   "appId": {
                     "type": "string",
-                    "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
+                    "pattern": "^[a-f0-9]{32}$"
+                  },
+                  "appIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{32}$"
+                    },
+                    "description": "Share several applications at once. All or nothing; repeated ids count once."
                   }
                 }
               }
@@ -11391,7 +12749,7 @@
             }
           },
           "400": {
-            "description": "The `workspaceId` is missing, the application limit was reached, or the app is already shared into this workspace.",
+            "description": "The `workspaceId` is missing, `appIds` is not a list of 1 to 20 ids (or came with `appId`), the application limit was reached, or every app is already shared into this workspace.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11402,6 +12760,12 @@
                     "value": {
                       "status": "error",
                       "code": "INVALID_ID"
+                    }
+                  },
+                  "invalid_app_ids": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_APP_IDS"
                     }
                   },
                   "already": {
@@ -11505,7 +12869,7 @@
                   },
                   "appId": {
                     "type": "string",
-                    "pattern": "^[a-f0-9]{32}(?:-[a-f0-9-]+)?$"
+                    "pattern": "^[a-f0-9]{32}$"
                   }
                 }
               }
@@ -11564,6 +12928,296 @@
           },
           "403": {
             "description": "The API key is restricted to a set of resources that does not include this application. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "RESOURCE_NOT_ALLOWED"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The workspace does not exist or is not owned by the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "status": "error",
+                  "code": "WORKSPACE_NOT_FOUND"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedSpecific"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DatabaseUnavailable"
+          }
+        },
+        "x-scope": "workspaces:manage"
+      }
+    },
+    "/v2/workspaces/databases": {
+      "post": {
+        "operationId": "postWorkspacesDatabases",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Share a database into a workspace",
+        "description": "Adds a database owned by the authenticated user to a workspace they own. Up to 100 databases per workspace. The same database cannot be shared twice.\n\nRate limited to 10 additions per 30s per user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workspaceId"
+                ],
+                "description": "Send `databaseId` (one database) or `databaseIds` (1 to 20), never both.",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "databaseId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  },
+                  "databaseIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{32}$"
+                    },
+                    "description": "Share several databases at once. All or nothing; repeated ids count once."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Database shared into the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "success"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                "example": {
+                  "status": "success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `workspaceId` is missing, `databaseIds` is not a list of 1 to 20 ids (or came with `databaseId`, or neither came), the database limit was reached, or every database is already shared into this workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_ID"
+                    }
+                  },
+                  "invalid_database_ids": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_DATABASE_IDS"
+                    }
+                  },
+                  "already": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASE_ALREADY_IN_WORKSPACE"
+                    }
+                  },
+                  "limit": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASES_LIMIT_REACHED"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessDenied"
+          },
+          "403": {
+            "description": "The API key is restricted to a set of resources that does not include this database, or lacks the database scopes the workspace members would gain. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "resource": {
+                    "value": {
+                      "status": "error",
+                      "code": "RESOURCE_NOT_ALLOWED"
+                    }
+                  },
+                  "scope": {
+                    "value": {
+                      "status": "error",
+                      "code": "SCOPE_NOT_GRANTABLE"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or database not found, or the caller is not the workspace owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "workspace": {
+                    "value": {
+                      "status": "error",
+                      "code": "WORKSPACE_NOT_FOUND"
+                    }
+                  },
+                  "database": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASE_NOT_FOUND"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedSpecific"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/DatabaseUnavailable"
+          }
+        },
+        "x-scope": "workspaces:manage"
+      },
+      "delete": {
+        "operationId": "deleteWorkspacesDatabases",
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Remove a shared database from a workspace",
+        "description": "Unshares a database from a workspace. Only the workspace owner can remove a shared database.\n\nRate limited to 10 removals per 30s per user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workspaceId",
+                  "databaseId"
+                ],
+                "properties": {
+                  "workspaceId": {
+                    "type": "string"
+                  },
+                  "databaseId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Database removed from the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "success"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                "example": {
+                  "status": "success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `workspaceId` or `databaseId` is missing, or the database is not in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_ID"
+                    }
+                  },
+                  "missing_database": {
+                    "value": {
+                      "status": "error",
+                      "code": "DATABASE_NOT_FOUND"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AccessDenied"
+          },
+          "403": {
+            "description": "The API key is restricted to a set of resources that does not include this database. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
             "content": {
               "application/json": {
                 "schema": {
@@ -11750,6 +13404,11 @@
                       "maintain",
                       "admin"
                     ]
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Optional. When the member's access ends: a date (`2026-12-31`, midnight UTC) or a date-time with its zone, in the future and at most 365 days ahead."
                   }
                 }
               }
@@ -11811,6 +13470,12 @@
                       "code": "INVALID_GROUP"
                     }
                   },
+                  "expires_at": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_EXPIRES_AT"
+                    }
+                  },
                   "max": {
                     "value": {
                       "status": "error",
@@ -11831,7 +13496,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "description": "The API key does not cover every application in the workspace, or does not hold the scopes the requested role would grant. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "description": "The API key does not cover every application in the workspace, or does not hold the scopes the requested role would grant. With a session, another country, browser or system than the sign-in (or, when those cannot be compared, a sign-in over 24 hours old): sign in again. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
             "content": {
               "application/json": {
                 "schema": {
@@ -11848,6 +13513,12 @@
                     "value": {
                       "status": "error",
                       "code": "SCOPE_NOT_GRANTABLE"
+                    }
+                  },
+                  "reauth": {
+                    "value": {
+                      "status": "error",
+                      "code": "REAUTH_REQUIRED"
                     }
                   }
                 }
@@ -11888,8 +13559,8 @@
         "tags": [
           "Workspaces"
         ],
-        "summary": "Change a member's role in a workspace",
-        "description": "Changes the role of an existing workspace member. Allowed roles: `view`, `manager`, `maintain`, `admin`. The workspace owner cannot edit themselves.\n\nRate limited to 3 edits per 15 seconds per user.",
+        "summary": "Change a member's role, deadline or alerts in a workspace",
+        "description": "Changes an existing workspace member: the role (`view`, `manager`, `maintain`, `admin`), the deadline of their access (`expires_at`; `null` removes it) and whether they get the workspace's alerts (`alerts`). Send at least one. A member may call it on themselves with `alerts` only. The workspace owner cannot edit themselves.\n\nRate limited to 3 edits per 15 seconds per user.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11898,8 +13569,7 @@
                 "type": "object",
                 "required": [
                   "workspaceId",
-                  "memberId",
-                  "group"
+                  "memberId"
                 ],
                 "properties": {
                   "workspaceId": {
@@ -11916,6 +13586,18 @@
                       "maintain",
                       "admin"
                     ]
+                  },
+                  "expires_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When the member's access ends: a date (`2026-12-31`, midnight UTC) or a date-time with its zone, in the future and at most 365 days ahead. `null` removes the deadline."
+                  },
+                  "alerts": {
+                    "type": "boolean",
+                    "description": "Whether the member gets the workspace's alerts. The owner sets either value; a member can only turn their own off."
                   }
                 }
               }
@@ -11924,7 +13606,7 @@
         },
         "responses": {
           "200": {
-            "description": "Member role updated.",
+            "description": "Member updated.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11946,7 +13628,7 @@
             }
           },
           "400": {
-            "description": "The `workspaceId` is missing, the role is invalid, or the caller tried to edit themselves.",
+            "description": "The `workspaceId` is missing, nothing to change was sent (`INVALID_GROUP`), the role or `expires_at` is invalid, `alerts` is not a boolean (`INVALID_INPUT`), or the owner tried to edit themselves.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11970,6 +13652,18 @@
                       "status": "error",
                       "code": "INVALID_GROUP"
                     }
+                  },
+                  "alerts": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_INPUT"
+                    }
+                  },
+                  "expires_at": {
+                    "value": {
+                      "status": "error",
+                      "code": "INVALID_EXPIRES_AT"
+                    }
                   }
                 }
               }
@@ -11979,7 +13673,7 @@
             "$ref": "#/components/responses/AccessDenied"
           },
           "403": {
-            "description": "The API key does not cover every application in the workspace, or does not hold the scopes the requested role would grant. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
+            "description": "The API key does not cover every application in the workspace, or does not hold the scopes the requested role would grant, or the scopes of the role of a member whose deadline it extends (`SCOPE_NOT_GRANTABLE`). With a session, a role that grants the member something new (not a downgrade), or a later deadline or none, from another country, browser or system than the sign-in (or, when those cannot be compared, a sign-in over 24 hours old): sign in again. An API key can also get `MISSING_SCOPE` (lacks this operation's scope) or `RESOURCE_NOT_ALLOWED` (restricted to other resources).",
             "content": {
               "application/json": {
                 "schema": {
@@ -11997,13 +13691,19 @@
                       "status": "error",
                       "code": "SCOPE_NOT_GRANTABLE"
                     }
+                  },
+                  "reauth": {
+                    "value": {
+                      "status": "error",
+                      "code": "REAUTH_REQUIRED"
+                    }
                   }
                 }
               }
             }
           },
           "404": {
-            "description": "The workspace does not exist or is not owned by the caller, or `memberId` is missing or not a member of it.",
+            "description": "The workspace does not exist or is not owned by the caller (also what a member gets for anything but turning their own `alerts` off, `alerts: true` included: only the owner turns them on), or `memberId` is missing or not a member of it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12279,7 +13979,8 @@
                         "id": "1234567890",
                         "name": "John Doe",
                         "group": "owner",
-                        "joinedAt": "2025-12-01T00:00:00.000Z"
+                        "joinedAt": "2025-12-01T00:00:00.000Z",
+                        "expires_at": null
                       }
                     ],
                     "applications": [
@@ -12293,7 +13994,11 @@
                         "custom": null
                       }
                     ],
-                    "createdAt": "2025-12-01T00:00:00.000Z"
+                    "createdAt": "2025-12-01T00:00:00.000Z",
+                    "owner_features": {
+                      "network_analytics": false,
+                      "activity": true
+                    }
                   }
                 }
               }

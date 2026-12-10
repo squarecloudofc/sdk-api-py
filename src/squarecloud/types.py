@@ -8,6 +8,9 @@ including its few camelCase keys such as ``lastModified`` and ``createdAt``.
 from typing import Any, Literal, NotRequired, TypedDict
 
 DatabaseType = Literal['mongo', 'mysql', 'redis', 'postgres']
+# 'admin' manages everything. 'maintain' is the developer role: commits, files, DNS,
+# the cache, environment variables, and creating and listing snapshots.
+# 'manager' monitors and starts or stops. 'view' only reads.
 WorkspaceGroup = Literal['admin', 'maintain', 'manager', 'view']
 SnapshotScope = Literal['applications', 'databases']
 EnvVars = dict[str, str]
@@ -31,6 +34,9 @@ class Plan(TypedDict):
     memory: PlanMemory
     # Unix ms when the plan expires, or None without an active plan.
     duration: int | None
+    # The plan's due day, 1 to 31 in Brasília time. A period ends on this day, or on
+    # the last day of a shorter month. Left out until the plan renews once.
+    anchor_day: NotRequired[int]
 
 
 class User(TypedDict):
@@ -130,11 +136,19 @@ class ServiceStatus(TypedDict):
 # AI -------------------------------------------------------------------------
 
 
+class ChatTextPart(TypedDict):
+    """One text part of a message's content."""
+
+    type: Literal['text']
+    text: str
+
+
 class ChatMessage(TypedDict):
     """One message of a chat conversation."""
 
     role: Literal['system', 'user', 'assistant', 'tool']
-    content: NotRequired[str]
+    # A string, or text parts that are joined with a line break. Replies carry a string.
+    content: NotRequired[str | list[ChatTextPart]]
     tool_call_id: NotRequired[str]
     tool_calls: NotRequired[list[dict[str, Any]]]
 
@@ -149,6 +163,9 @@ class ChatRequest(TypedDict):
     temperature: NotRequired[float]
     tools: NotRequired[list[dict[str, Any]]]
     tool_choice: NotRequired[Literal['auto', 'none', 'required'] | dict[str, Any]]
+    stop: NotRequired[str | list[str]]  # Up to 4 sequences that end the reply.
+    # How much the model reasons before it answers. 'none' is the default.
+    reasoning_effort: NotRequired[Literal['none', 'minimal', 'low', 'medium', 'high']]
 
 
 class ChatChoice(TypedDict):
@@ -176,6 +193,59 @@ class ChatCompletion(TypedDict):
     model: str
     choices: list[ChatChoice]
     usage: ChatUsage
+
+
+class DecisionQuestion(TypedDict):
+    """One question of ``ai.decide``."""
+
+    # 'noul' asks yes or no, 'choice' picks one option, 'score' places the state on a
+    # scale.
+    type: Literal['noul', 'choice', 'score']
+    instructions: NotRequired[str | dict[str, Any] | list[Any]]
+    # 'choice': {option: meaning}, 2 to 32 of them. 'score': 2 to 32 levels, lowest
+    # first. 'noul': optionally {'true': ..., 'false': ...}.
+    criteria: NotRequired[dict[str, Any] | list[Any]]
+
+
+class DecisionRequest(TypedDict):
+    """The body of ``ai.decide``."""
+
+    state: str | dict[str, Any] | list[Any]  # The content the questions are about.
+    # Up to 16 questions by name: letters, digits, '_', '-' and '.', at most 64 long.
+    questions: dict[str, DecisionQuestion]
+    model: NotRequired[str]  # Ignored. The answer always names 'cubic-decision'.
+
+
+class DecisionAnswer(TypedDict):
+    """The answer to one question of ``ai.decide``."""
+
+    # The question's type, or 'refusal' when the model declined to answer it.
+    type: str
+    noul: NotRequired[float]  # The probability of yes, for 'noul'.
+    choice: NotRequired[str]  # The option picked, for 'choice'.
+    score: NotRequired[float]  # The position on the scale, for 'score'.
+    confidence: NotRequired[float]
+    probabilities: NotRequired[dict[str, float]]  # By option or level.
+    legend: NotRequired[Any]  # The name of each level, for 'score'.
+
+
+class DecisionUsage(TypedDict):
+    """The tokens a decision used."""
+
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+
+
+class Decision(TypedDict):
+    """The reply of ``ai.decide``."""
+
+    id: str
+    object: str  # 'decision'.
+    created: int  # Unix seconds.
+    model: str
+    answers: dict[str, DecisionAnswer]  # By question name.
+    usage: DecisionUsage
 
 
 # Apps -----------------------------------------------------------------------
@@ -359,7 +429,9 @@ class Snapshot(TypedDict):
     modified: str  # When it was stored.
     key: str  # The signed query string of the download URL.
     version_id: str  # Pass it to restore.
-    url: str  # A signed download link, valid for 1 hour.
+    # A signed download link. Listings are cached, so it can have as little as about
+    # 15 minutes left. List again for a fresh one.
+    url: str
     # The engine or language it holds, or None on older snapshots.
     runtime: NotRequired[str | None]
     # 'automatic' for the daily snapshot, or None on older snapshots.
@@ -370,7 +442,9 @@ class SnapshotCreated(TypedDict):
     """The result of a snapshot ``create``."""
 
     pending: bool  # True while it is still being generated. Poll list for it.
-    url: NotRequired[str]  # Only when not pending. '' without the snapshots:read scope.
+    # A download link, valid for 1 hour. Only when not pending. '' without the
+    # snapshots:read scope.
+    url: NotRequired[str]
     key: NotRequired[str]  # Like url.
 
 
@@ -386,7 +460,12 @@ class SnapshotRestoreState(TypedDict):
     # 'queued' or 'running' while it runs, then 'success' or 'error' for 1 hour after it
     # ends, or 'none'.
     state: Literal['none', 'queued', 'running', 'success', 'error']
-    step: NotRequired[str]  # The current step, 'done' once it ends.
+    # The current step. It starts at 'queued' and 'inspect', then an application goes
+    # through 'download', 'preflight', 'verify', 'lock', 'stop', 'wipe', 'unzip' and
+    # 'start', and a database through 'download', 'preflight', 'verify', 'pull',
+    # 'unzip', 'stop', 'init', 'load', 'start', 'cleanup' and sometimes 'recovery'.
+    # It ends at 'done', or at 'interrupted' when the restore stopped midway.
+    step: NotRequired[str]
     code: NotRequired[str]  # Why it failed, when state is 'error'.
     started_at: NotRequired[int]  # Unix ms.
     finished_at: NotRequired[int]  # Unix ms, once it ends.
@@ -482,6 +561,58 @@ class DNSRecord(TypedDict):
     # True on the one _acme-challenge CNAME that you can create instead of every TLS TXT
     # record.
     fallback: NotRequired[bool]
+    # True on the traffic CNAME when the domain reaches Square Cloud through your own
+    # proxy, which already serves HTTPS for it.
+    proxied: NotRequired[bool]
+    # True on the TLS TXT records while the domain is proxied. They are needed only if
+    # you turn that proxy off.
+    optional: NotRequired[bool]
+    # What public DNS holds for a TXT record that is not active: 'match', 'mismatch',
+    # usually an old value to replace, or 'absent'.
+    observed: NotRequired[Literal['match', 'mismatch', 'absent']]
+
+
+OutboundWindow = TypedDict('OutboundWindow', {'from': str | None, 'to': str | None})
+"""The span that :class:`NetworkOutbound` covers."""
+
+
+class OutboundHost(TypedDict):
+    """One destination of an application's outbound connections."""
+
+    host: str  # The hostname, or the bare IP when source is 'ip'.
+    platform: str | None  # A known platform, such as 'discord'.
+    source: Literal['sni', 'quic', 'ech', 'dns', 'ip'] | None  # Where host came from.
+    protocol: Literal['tcp', 'quic'] | None
+    connections: int  # New connections in the window.
+    requests_per_second: float | None  # Estimated, on watched destinations only.
+    bytes_out: int | None  # Bytes sent, on watched destinations only.
+    first_seen: str | None
+    last_seen: str | None
+    destinations: list[str]  # Up to 3 'ip:port'.
+    approx: bool
+
+
+class OutboundOther(TypedDict):
+    """The destinations that did not fit in :class:`NetworkOutbound` hosts."""
+
+    hosts: int
+    connections: int
+
+
+class OutboundMinute(TypedDict):
+    """The new outbound connections of one minute."""
+
+    at: str
+    count: int
+
+
+class NetworkOutbound(TypedDict):
+    """The outbound connections of an application in the last 15 minutes."""
+
+    window: OutboundWindow
+    hosts: list[OutboundHost]  # Up to 64.
+    other: OutboundOther
+    connections_per_minute: list[OutboundMinute]
 
 
 # Realtime -------------------------------------------------------------------
@@ -572,7 +703,8 @@ class Database(TypedDict):
     cluster: str
     ram: int  # Memory in MB.
     type: DatabaseType
-    port: int  # The TCP port.
+    # The TCP port. Left out for a workspace member with the view or manager role.
+    port: NotRequired[int]
     created_at: str
 
 
@@ -586,6 +718,12 @@ class WorkspaceMember(TypedDict):
     name: str | None  # None when it cannot be resolved, such as for a deleted account.
     group: Literal['owner', 'admin', 'maintain', 'manager', 'view']
     joinedAt: str
+    expires_at: NotRequired[str | None]  # When the access ends, or None for never.
+    # Whether the member gets the workspace alerts. Only on your own row, and for the
+    # owner.
+    alerts: NotRequired[bool]
+    # The last activity, or None when unknown. Only for the owner and active admins.
+    last_active_at: NotRequired[str | None]
 
 
 class WorkspaceApp(TypedDict):
@@ -600,15 +738,73 @@ class WorkspaceApp(TypedDict):
     custom: NotRequired[str | None]  # Left out when unset.
 
 
+class WorkspaceDatabase(TypedDict):
+    """A database shared with a workspace."""
+
+    id: str  # The plain database id. Use f'{id}-{workspace_id}' to act on it.
+    name: str
+    type: DatabaseType
+    ram: int  # Memory in MB.
+
+
+WorkspaceIconName = Literal[
+    'briefcase',
+    'buildings',
+    'code',
+    'terminal',
+    'rocket',
+    'robot',
+    'game-controller',
+    'storefront',
+    'shopping-cart',
+    'globe',
+    'lightning',
+    'flask',
+    'graduation-cap',
+    'heart',
+    'music-note',
+    'camera',
+    'palette',
+    'chat-circle',
+    'users-three',
+    'shield-check',
+    'database',
+    'cpu',
+    'leaf',
+    'star',
+]
+WorkspaceIconColor = Literal[
+    'blue', 'violet', 'pink', 'red', 'orange', 'amber', 'green', 'teal'
+]
+
+
+class WorkspaceIcon(TypedDict):
+    """The icon of a workspace."""
+
+    name: WorkspaceIconName
+    color: WorkspaceIconColor
+
+
+class WorkspaceOwnerFeatures(TypedDict, total=False):
+    """What the owner's plan gives the members of a workspace."""
+
+    network_analytics: bool
+    activity: bool
+
+
 class Workspace(TypedDict):
-    """A workspace with its members and shared applications."""
+    """A workspace with its members and shared applications and databases."""
 
     id: str  # 32 or 40 hex characters.
     name: str
     owner: str  # The owner's user id.
     members: list[WorkspaceMember]
     applications: list[WorkspaceApp]
+    databases: NotRequired[list[WorkspaceDatabase]]
+    icon: NotRequired[WorkspaceIcon]  # Left out when none is set.
     createdAt: str
+    # Only from workspaces.get, not from workspaces.list.
+    owner_features: NotRequired[WorkspaceOwnerFeatures]
 
 
 class WorkspaceCreated(TypedDict):
@@ -616,3 +812,11 @@ class WorkspaceCreated(TypedDict):
 
     id: str
     name: str
+
+
+class WorkspaceUpdated(TypedDict):
+    """The workspace that ``workspaces.update`` changed."""
+
+    id: str
+    name: str
+    icon: NotRequired[WorkspaceIcon | None]  # Left out, or None, without an icon.

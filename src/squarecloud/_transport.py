@@ -166,6 +166,7 @@ class HTTPTransport:
         self.timeout = timeout
         self._local = threading.local()
         self._conns: weakref.WeakSet[http.client.HTTPConnection] = weakref.WeakSet()
+        self._lock = threading.Lock()  # Another thread may connect during close().
 
     def _connect(self, scheme: str, host: str) -> http.client.HTTPConnection:
         conn = (
@@ -173,7 +174,8 @@ class HTTPTransport:
             if scheme == 'https'
             else http.client.HTTPConnection(host)
         )
-        self._conns.add(conn)
+        with self._lock:
+            self._conns.add(conn)
         return conn
 
     def __call__(
@@ -230,5 +232,7 @@ class HTTPTransport:
 
     def close(self) -> None:
         """Close every connection this transport opened, in every thread."""
-        for conn in list(self._conns):
+        with self._lock:
+            conns = list(self._conns)
+        for conn in conns:
             conn.close()

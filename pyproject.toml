@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Operating System :: OS Independent",
     "Typing :: Typed",
 ]
@@ -28,7 +29,7 @@ Repository = "https://github.com/squarecloudofc/sdk-api-py"
 Changelog = "https://github.com/squarecloudofc/sdk-api-py/releases"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
@@ -41,17 +42,13 @@ packages = ["src/squarecloud"]
 include = ["src/squarecloud", "README.md", "LICENSE"]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.14", "mypy>=1.18"]
+dev = ["pytest>=9.2", "ruff>=0.17", "mypy>=2.4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q -m 'not live'"
 faulthandler_timeout = 60  # dumps the stacks of a hung test
 markers = ["live: hits the real API (needs SQUARECLOUD_API_KEY)"]
-
-[tool.ruff]
-line-length = 88
-target-version = "py311"
 
 [tool.ruff.format]
 quote-style = "single"
@@ -68,3 +65,9 @@ python_version = "3.11"
 strict = true
 warn_return_any = false
 files = ["src", "tests", "examples"]
+
+# Keeps warn_return_any off under `mypy --strict` too: the CLI flag would
+# turn it back on for every `return self._c._r(...)` of a decoded body.
+[[tool.mypy.overrides]]
+module = ["squarecloud", "squarecloud.*"]
+warn_return_any = false

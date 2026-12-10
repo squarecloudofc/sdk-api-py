@@ -1,5 +1,6 @@
 """Upload an application, commit a file, edit files and environment
-variables, and link a GitHub repository through the Square Cloud GitHub App.
+variables, list its outbound connections, and link a GitHub repository
+through the Square Cloud GitHub App.
 
 Usage: python apps.py app.zip [owner/repo branch]
 """
@@ -20,6 +21,12 @@ with SquareCloud(os.environ['SQUARECLOUD_API_KEY']) as client:
     print([f['name'] for f in client.apps.files.list(app['id'])])
     client.apps.envs.set(app['id'], {'NODE_ENV': 'production'})
     client.apps.restart(app['id'])
+
+    try:  # The hosts the application connected to in the last 15 minutes.
+        outbound = client.apps.network.outbound(app['id'])
+        print([(h['host'], h['connections']) for h in outbound['hosts']])
+    except SquareCloudAPIError as e:
+        print('outbound:', e.code)  # Such as OUTBOUND_UNAVAILABLE.
 
     if len(sys.argv) > 3:  # The GitHub App must be installed on the repository.
         try:

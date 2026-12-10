@@ -24,13 +24,13 @@ jobs:
       matrix:
         # The supported floor to the latest, plus Windows on the latest
         os: [ubuntu-latest]
-        python: ['3.11', '3.12', '3.13', '3.14']
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
         include:
           - os: windows-latest
-            python: '3.14'
+            python: '3.15'
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked

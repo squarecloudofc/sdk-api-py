@@ -6,6 +6,7 @@ import asyncio
 import gzip
 import hashlib
 import json
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -16,7 +17,12 @@ from typing import Any
 import pytest
 from helpers import APP, KEY, multipart
 
-from squarecloud import AsyncSquareCloud, SquareCloud, SquareCloudAPIError
+from squarecloud import (
+    AsyncSquareCloud,
+    HTTPTransport,
+    SquareCloud,
+    SquareCloudAPIError,
+)
 
 
 class Server(ThreadingHTTPServer):
@@ -221,3 +227,29 @@ def test_partial_read_never_poisons_the_pooled_connection(server: Server) -> Non
 def test_gzip_responses_are_decoded(server: Server) -> None:
     with SquareCloud(KEY, base_url=base(server)) as c:
         assert dict(c.apps.get('gzip')) == {'logs': 'z' * 1000}
+
+
+def test_close_while_other_threads_connect() -> None:
+    # Iterating the WeakSet of connections while another thread adds to it
+    # raised "Set changed size during iteration" from close().
+    transport, stop = HTTPTransport(), threading.Event()
+    opened: list[object] = []
+
+    def connect() -> None:
+        while not stop.is_set():
+            opened.append(transport._connect('http', '127.0.0.1:9'))
+            del opened[:-50]
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    threads = [threading.Thread(target=connect) for _ in range(2)]
+    try:
+        for t in threads:
+            t.start()
+        for _ in range(300):
+            transport.close()
+    finally:
+        stop.set()
+        for t in threads:
+            t.join()
+        sys.setswitchinterval(interval)

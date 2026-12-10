@@ -34,6 +34,32 @@ VID = '3/L4kqtJlc+rmSpX==abcdefghij'  # an S3-style version id
 MEMBER = '1234567890'
 PROVIDER = 'GOOGLE (15169)'  # 'NAME (ASN)', as analytics reports it
 MSG = [{'role': 'user', 'content': 'hi'}]
+CHAT = {
+    'model': 'cubic',
+    'messages': [
+        {'role': 'system', 'content': [{'type': 'text', 'text': 'Be brief.'}]},
+        *MSG,
+    ],
+    'max_tokens': 5,
+    'max_completion_tokens': 5,
+    'temperature': 0.2,
+    'tools': [],
+    'tool_choice': 'auto',
+    'stop': ['END'],
+    'reasoning_effort': 'low',
+}
+DECISION = {
+    'state': 'The checkout page is blank after I pay.',
+    'questions': {
+        'is_bug': {'type': 'noul'},
+        'team': {
+            'type': 'choice',
+            'criteria': {'account': 'Login', 'frontend': 'UI', 'payments': 'Billing'},
+        },
+    },
+}
+ICON = {'name': 'rocket', 'color': 'teal'}
+EXPIRES = '2026-12-31'
 
 # (sdk method, args, kwargs). Covers every public operation once, with every
 # optional parameter set so its wire name is checked too.
@@ -41,21 +67,8 @@ CASES: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = [
     ('account.me', (), {}),
     ('account.snapshots', (), {'scope': 'databases'}),
     ('service.status', (), {}),
-    (
-        'ai.chat',
-        (
-            {
-                'model': 'cubic',
-                'messages': MSG,
-                'max_tokens': 5,
-                'max_completion_tokens': 5,
-                'temperature': 0.2,
-                'tools': [],
-                'tool_choice': 'auto',
-            },
-        ),
-        {},
-    ),
+    ('ai.chat', (CHAT,), {}),
+    ('ai.decide', (DECISION,), {}),
     ('apps.create', (ZIP,), {}),
     ('apps.get', (APP,), {}),
     ('apps.delete', (APP,), {}),
@@ -111,6 +124,7 @@ CASES: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = [
     ('apps.network.dns', (APP,), {}),
     ('apps.network.set_domain', (APP, 'example.com'), {}),
     ('apps.network.purge_cache', (APP,), {}),
+    ('apps.network.outbound', (APP,), {}),
     (
         'databases.create',
         ('db',),
@@ -123,7 +137,7 @@ CASES: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = [
     ('databases.stop', (DB,), {}),
     ('databases.status', (DB,), {'raw': True}),
     ('databases.metrics', (DB,), {'range': '7d'}),
-    ('databases.status_all', (), {}),
+    ('databases.status_all', (), {'workspace_id': WS}),
     ('databases.certificate', (DB,), {}),
     ('databases.reset_credentials', (DB, 'password'), {}),
     ('databases.snapshots.list', (DB,), {}),
@@ -135,26 +149,26 @@ CASES: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = [
     ('workspaces.get', (WS,), {}),
     ('workspaces.delete', (WS,), {}),
     ('workspaces.leave', (WS,), {}),
-    ('workspaces.members.add', (WS, 'invite-code', 'view'), {}),
-    ('workspaces.members.update', (WS, MEMBER, 'admin'), {}),
+    ('workspaces.update', (WS,), {'name': 'Acme', 'icon': ICON}),
+    ('workspaces.members.add', (WS, 'invite-code', 'view'), {'expires_at': EXPIRES}),
+    (
+        'workspaces.members.update',
+        (WS, MEMBER, 'admin'),
+        {'expires_at': EXPIRES, 'alerts': False},
+    ),
     ('workspaces.members.remove', (WS, MEMBER), {}),
     ('workspaces.members.invite_code', (), {}),
     ('workspaces.apps.add', (WS, APP), {}),
     ('workspaces.apps.remove', (WS, APP), {}),
+    ('workspaces.databases.add', (WS, DB), {}),
+    ('workspaces.databases.remove', (WS, DB), {}),
 ]
 
 # The exact JSON body of every case that sends one: catches swapped values
 # that a key-only check would miss.
 BODIES: dict[str, Any] = {
-    'ai.chat': {
-        'model': 'cubic',
-        'messages': MSG,
-        'max_tokens': 5,
-        'max_completion_tokens': 5,
-        'temperature': 0.2,
-        'tools': [],
-        'tool_choice': 'auto',
-    },
+    'ai.chat': CHAT,
+    'ai.decide': DECISION,
     'apps.deploys.set_webhook': {'access_token': 'ghp_token'},
     'apps.deploys.link_github_app': {
         'repositoryName': 'octocat/hello-world',
@@ -183,19 +197,25 @@ BODIES: dict[str, Any] = {
     'workspaces.create': {'name': 'Acme'},
     'workspaces.delete': {'workspaceId': WS},
     'workspaces.leave': {'workspaceId': WS},
+    'workspaces.update': {'workspaceId': WS, 'name': 'Acme', 'icon': ICON},
     'workspaces.members.add': {
         'workspaceId': WS,
         'code': 'invite-code',
         'group': 'view',
+        'expires_at': EXPIRES,
     },
     'workspaces.members.update': {
         'workspaceId': WS,
         'memberId': MEMBER,
         'group': 'admin',
+        'expires_at': EXPIRES,
+        'alerts': False,
     },
     'workspaces.members.remove': {'workspaceId': WS, 'memberId': MEMBER},
     'workspaces.apps.add': {'workspaceId': WS, 'appId': APP},
     'workspaces.apps.remove': {'workspaceId': WS, 'appId': APP},
+    'workspaces.databases.add': {'workspaceId': WS, 'databaseId': DB},
+    'workspaces.databases.remove': {'workspaceId': WS, 'databaseId': DB},
 }
 
 # The exact query of every case that sends one: catches a swapped or
@@ -229,6 +249,7 @@ QUERIES: dict[str, dict[str, str]] = {
     'apps.network.performance': WINDOW,
     'databases.status': RAW,
     'databases.metrics': {'range': '7d'},
+    'databases.status_all': {'workspaceId': WS},
 }
 
 
@@ -279,6 +300,7 @@ PYTHON_TYPES: dict[str, Any] = {
     'boolean': bool,
     'array': list,
     'object': dict,
+    'null': type(None),
 }
 
 
@@ -293,9 +315,13 @@ def check_value(value: Any, schema: Any, where: str) -> None:
             except AssertionError as exc:
                 errors.append(exc)
         raise AssertionError(f'{where}: {value!r} matches no oneOf: {errors}')
-    kind = schema.get('type')
-    if kind:
-        assert isinstance(value, PYTHON_TYPES[kind]), f'{where}: {value!r} not {kind}'
+    kinds = schema.get('type') or []
+    kinds = kinds if isinstance(kinds, list) else [kinds]
+    if value is None and 'null' in kinds:
+        return
+    kind = next((k for k in kinds if isinstance(value, PYTHON_TYPES[k])), None)
+    if kinds:
+        assert kind, f'{where}: {value!r} not {kinds}'
         assert kind == 'boolean' or not isinstance(value, bool), where
     if 'enum' in schema:
         assert value in schema['enum'], f'{where}: {value!r} not in the enum'
@@ -464,23 +490,101 @@ def test_every_sdk_relevant_operation_is_covered() -> None:
     for name, args, kwargs in CASES:
         run(target(client, name), args, kwargs)
     covered = {check_request(call) for call in transport.calls}
-    assert SPEC['info']['version'] == '14.54.0'
-    assert len(OPS) == 69
+    assert SPEC['info']['version'] == '14.82.8'
+    assert len(OPS) == 74
     assert covered == OPS, (OPS - covered, covered - OPS)
-    assert len(CASES) == 69
+    assert len(CASES) == 74
 
 
 def test_every_spec_error_code_is_known() -> None:
     """The known-code list in the error docstring covers the spec enum."""
     known = set(re.findall(r'\b[A-Z][A-Z0-9_]+\b', SquareCloudAPIError.__doc__ or ''))
     spec = set(SPEC['components']['schemas']['ErrorCode']['enum'])
-    assert len(spec) == 141
+    assert len(spec) == 163
     # Listed in the enum, but only an internal (non-public) route sends them.
     internal = {'SUBDOMAIN_TAKEN', 'DEPLOY_FAILED'}
     assert not internal & known
     spec -= internal
     assert not spec - known, sorted(spec - known)
     assert 'APIKEY_EXPIRED' not in known
+    # Gone from the API, kept as deprecated so code that matches them works.
+    assert {'UPLOAD_BUSY', 'STORAGE_UPLOAD_FAILED'} <= known
+
+
+@pytest.mark.parametrize(
+    ('name', 'one', 'many'),
+    [
+        ('workspaces.apps.add', 'appId', 'appIds'),
+        ('workspaces.databases.add', 'databaseId', 'databaseIds'),
+    ],
+)
+def test_add_takes_one_id_or_a_list(name: str, one: str, many: str) -> None:
+    client, transport = spec_client()
+    target(client, name)(WS, APP)
+    target(client, name)(WS, [APP, DB])
+    target(client, name)(WS, (i for i in [APP]))  # any iterable
+    for call in transport.calls:
+        check_request(call)
+    assert [c.json() for c in transport.calls] == [
+        {'workspaceId': WS, one: APP},
+        {'workspaceId': WS, many: [APP, DB]},
+        {'workspaceId': WS, many: [APP]},
+    ]
+
+
+def test_members_update_sends_only_what_is_given() -> None:
+    """``expires_at=None`` sends null, which removes the deadline. Leaving an
+    argument out leaves it out of the body."""
+    client, transport = spec_client()
+    update = client.workspaces.members.update
+    update(WS, MEMBER, 'view')  # the 5.1 call
+    update(WS, MEMBER, expires_at=None)
+    update(WS, MEMBER, alerts=True)
+    update(WS, MEMBER, group='maintain', expires_at='2026-12-31T12:00:00Z')
+    for call in transport.calls:
+        check_request(call)
+    ids = {'workspaceId': WS, 'memberId': MEMBER}
+    assert [c.json() for c in transport.calls] == [
+        {**ids, 'group': 'view'},
+        {**ids, 'expires_at': None},
+        {**ids, 'alerts': True},
+        {**ids, 'group': 'maintain', 'expires_at': '2026-12-31T12:00:00Z'},
+    ]
+
+
+def test_expires_at_takes_a_datetime() -> None:
+    from datetime import UTC, datetime
+
+    client, transport = spec_client()
+    when = datetime(2026, 12, 31, 12, tzinfo=UTC)
+    client.workspaces.members.add(WS, 'invite-code', 'view', expires_at=when)
+    client.workspaces.members.update(WS, MEMBER, expires_at=when)
+    assert [c.json()['expires_at'] for c in transport.calls] == [
+        '2026-12-31T12:00:00Z'
+    ] * 2
+
+
+def test_members_add_leaves_out_an_unset_deadline() -> None:
+    client, transport = spec_client()
+    client.workspaces.members.add(WS, 'invite-code', 'view')
+    assert transport.calls[0].json() == {
+        'workspaceId': WS,
+        'code': 'invite-code',
+        'group': 'view',
+    }
+
+
+def test_workspaces_update_sends_only_what_is_given() -> None:
+    """``icon=None`` sends null, which clears the icon."""
+    client, transport = spec_client()
+    client.workspaces.update(WS, name='Acme')
+    client.workspaces.update(WS, icon=None)
+    for call in transport.calls:
+        check_request(call)
+    assert [c.json() for c in transport.calls] == [
+        {'workspaceId': WS, 'name': 'Acme'},
+        {'workspaceId': WS, 'icon': None},
+    ]
 
 
 def surface(group: Any, prefix: str) -> set[str]:
@@ -594,10 +698,24 @@ def test_spec_error_examples_raise_with_their_code(
     assert (info.value.status, info.value.code) == (status, expected)
 
 
-# Responses the live suite saw that the spec examples do not show. Each must
-# decode into the SDK's return type (regression for the types it loosened).
+# Responses that the spec examples do not show, most of them seen by the live
+# suite. Each must decode into the SDK's return type (regression for the types
+# it loosened).
 _APP = {'id': APP, 'name': 'web', 'ram': 512, 'lang': 'javascript'}
 LIVE_BODIES: list[tuple[str, Any]] = [
+    # a workspace member with the view or manager role gets no `port`
+    (
+        'databases.get',
+        {
+            'id': DB,
+            'name': 'db',
+            'owner': '1',
+            'cluster': 'example-cluster',
+            'ram': 1024,
+            'type': 'postgres',
+            'created_at': '2026-09-27T00:00:00.000Z',
+        },
+    ),
     # POST /apps: `domain` is the full host of a website
     (
         'apps.create',

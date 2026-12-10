@@ -8,6 +8,7 @@ tests can patch ``squarecloud._wire._sleep``.
 
 from __future__ import annotations
 
+import enum
 import json
 import logging
 import os
@@ -28,11 +29,28 @@ _NO_TIMEOUT_BYTES = 1024 * 1024  # A larger files.write is sent like an upload.
 _CHUNK = 64 * 1024
 _JSON = {'Content-Type': 'application/json'}
 # The timeout floor of calls the server holds open before its first byte.
-# Start, stop, restart and database creation take up to 95 s, and a snapshot
-# create or restore answers 202 after about 90 s.
+# Start, stop, restart and database creation take up to 95 s, a snapshot
+# create or restore answers 202 after about 90 s, a certificate reset waits
+# up to 30 s for the database to restart, and the AI gateway answers within
+# its 90 s deadline.
 _SLOW = 120.0
-_AI = 120.0  # The AI gateway answers within its 90 s deadline.
-_BUSY = frozenset({'UPLOAD_BUSY', 'ANALYTICS_BUSY'})
+# Refused before any work, so safe to repeat on any method. UPLOAD_BUSY left
+# this set when the API stopped sending it.
+_BUSY = frozenset({'ANALYTICS_BUSY'})
+
+
+class _Unset(enum.Enum):
+    """The type of :data:`_UNSET`."""
+
+    UNSET = enum.auto()
+
+    def __repr__(self) -> str:
+        return '<unset>'
+
+
+# The default of an argument where None is a value to send (JSON null), so
+# leaving the argument out must mean "do not send it".
+_UNSET = _Unset.UNSET
 
 log = logging.getLogger('squarecloud')
 log.addHandler(logging.NullHandler())

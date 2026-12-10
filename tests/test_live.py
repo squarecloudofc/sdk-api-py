@@ -1,4 +1,4 @@
-"""Live suite (SDK-STANDARD 10.1): all 69 operations against the real API.
+"""Live suite (SDK-STANDARD 10.1): all 74 operations against the real API.
 
     SQUARECLOUD_API_KEY=... uv run pytest -m live -s
 
@@ -48,6 +48,7 @@ from squarecloud.types import (
     SnapshotCreated,
     SnapshotRestored,
     SnapshotRestoreState,
+    WorkspaceIcon,
 )
 
 pytestmark = pytest.mark.live
@@ -693,6 +694,8 @@ def test_4_network(client: SquareCloud, app: LiveApp) -> None:
     e = fails_4xx(net.set_domain, app.id, 'not a domain')
     assert e.code == 'INVALID_DOMAIN'
     tolerate(GATED, 'apps.network.set_domain', net.set_domain, app.id, '@')
+    # A node without the capture answers 409 OUTBOUND_UNAVAILABLE.
+    tolerate({'OUTBOUND_UNAVAILABLE'}, 'apps.network.outbound', net.outbound, app.id)
 
 
 # 5. Snapshots --------------------------------------------------------------------
@@ -725,6 +728,7 @@ def test_6_workspace(client: SquareCloud, app: LiveApp) -> None:
     """Without the plan for workspaces, every call runs against a missing one
     and must fail with a 4xx."""
     ws = client.workspaces
+    dbs_in = client.databases.status_all
     created = tolerate(GATED, 'workspaces.create', ws.create, NAME)
     ws_id = created['id'] if created else MISSING
     try:
@@ -742,13 +746,24 @@ def test_6_workspace(client: SquareCloud, app: LiveApp) -> None:
             }
             assert app.id in listed_ids
             call(ws.apps.remove, ws_id, app.id)
+            call(ws.apps.add, ws_id, [app.id])  # the list form
+            call(ws.apps.remove, ws_id, app.id)
+            icon: WorkspaceIcon = {'name': 'rocket', 'color': 'teal'}
+            assert call(ws.update, ws_id, name=NAME, icon=icon)['name'] == NAME
+            call(ws.update, ws_id, icon=None)
+            assert call(dbs_in, workspace_id=ws_id) == []
         else:
             fails_4xx(ws.get, ws_id)
+            fails_4xx(ws.update, ws_id, name=NAME)
             fails_4xx(ws.apps.add, ws_id, app.id)
             fails_4xx(ws.apps.remove, ws_id, app.id)
+        # No database of the account is shared: a 4xx either way.
+        fails_4xx(ws.databases.add, ws_id, MISSING)
+        fails_4xx(ws.databases.remove, ws_id, MISSING)
         fails_4xx(ws.members.add, ws_id, 'invalid', 'view')
         for e in (
             fails_4xx(ws.members.update, ws_id, '0', 'view'),
+            fails_4xx(ws.members.update, ws_id, '0', expires_at=None, alerts=False),
             fails_4xx(ws.members.remove, ws_id, '0'),
         ):
             if created:  # an unknown member of an existing workspace
@@ -860,6 +875,14 @@ def test_8_ai(client: SquareCloud) -> None:
         assert reply['choices']
         assert isinstance(reply['model'], str)
         assert isinstance(reply['usage']['total_tokens'], int)
+    decision = tolerate(
+        GATED,
+        'ai.decide',
+        client.ai.decide,
+        {'state': 'The build failed.', 'questions': {'bad': {'type': 'noul'}}},
+    )
+    if decision is not None:
+        assert 'bad' in decision['answers']
 
 
 # Coverage ------------------------------------------------------------------------

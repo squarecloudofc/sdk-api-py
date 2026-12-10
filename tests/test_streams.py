@@ -487,12 +487,12 @@ def test_commit_filename_names_a_single_file() -> None:
     )
 
 
-def test_upload_busy_retries_post_and_restreams_body(tmp_path: Path) -> None:
+def test_busy_retry_restreams_the_upload_body(tmp_path: Path) -> None:
     zip_path = tmp_path / 'bot.zip'
     zip_path.write_bytes(b'PK' + b'z' * 200_000)
     created = {'status': 'success', 'response': {'id': APP}}
     c, t = client(
-        FakeResponse(503, {'status': 'error', 'code': 'UPLOAD_BUSY'}),
+        FakeResponse(503, {'status': 'error', 'code': 'ANALYTICS_BUSY'}),
         FakeResponse(200, created),
     )
     assert c.apps.create(zip_path)['id'] == APP

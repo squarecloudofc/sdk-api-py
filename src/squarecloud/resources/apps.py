@@ -64,7 +64,8 @@ class Apps(_Group):
             SquareCloudAPIError: ``FILE_TOO_LARGE`` with status 0 when the
                 zip is over 100 MB. Nothing is sent in that case. 400
                 ``INSUFFICIENT_MEMORY`` when your plan does not have enough
-                free memory for the application.
+                free memory for the application. 400 ``UPLOAD_ABORTED`` when
+                the upload was cut off before it ended.
             OSError: The path does not exist or cannot be read.
         """
         body, headers = _multipart(file, self._c._base_path + '/apps')
@@ -134,7 +135,10 @@ class Apps(_Group):
                 ``CONTAINER_NETWORK_CONFLICT``, ``ACTION_FAILED`` or
                 ``RESTORE_IN_PROGRESS``. Check ``code`` when an application
                 that is already running is fine for you. After
-                ``RESTORE_IN_PROGRESS``, try again when the restore ends.
+                ``RESTORE_IN_PROGRESS``, try again when the restore ends. 503
+                ``ACTION_FAILED`` means Square Cloud could not confirm the
+                start, which may still have happened, so check
+                :meth:`status` before you try again.
         """
         self._c._request('POST', f'/apps/{_q(app_id)}/start', min_timeout=_SLOW)
 
@@ -149,7 +153,9 @@ class Apps(_Group):
 
         Raises:
             SquareCloudAPIError: A refused stop is a 409 with the same codes
-                as :meth:`start`, such as ``CONTAINER_ALREADY_STOPPED``.
+                as :meth:`start`, such as ``CONTAINER_ALREADY_STOPPED``. 503
+                ``ACTION_FAILED`` means the stop may still have happened, as
+                on :meth:`start`.
         """
         self._c._request('POST', f'/apps/{_q(app_id)}/stop', min_timeout=_SLOW)
 
@@ -164,7 +170,8 @@ class Apps(_Group):
 
         Raises:
             SquareCloudAPIError: A refused restart is a 409 with the same
-                codes as :meth:`start`.
+                codes as :meth:`start`. 503 ``ACTION_FAILED`` means the
+                restart may still have happened, as on :meth:`start`.
         """
         self._c._request('POST', f'/apps/{_q(app_id)}/restart', min_timeout=_SLOW)
 
@@ -271,7 +278,11 @@ class Apps(_Group):
                 file is over 100 MB, in which case nothing is sent. 403
                 ``BLOCKED_PATH`` when a workspace Maintainer sends one of the
                 application's restricted files, such as an ``.env`` file or
-                the configuration file.
+                the configuration file. 400 ``UPLOAD_ABORTED`` when the upload
+                was cut off before it ended. 409 ``RESTORE_IN_PROGRESS``
+                while a snapshot restore is running. 503
+                ``CLUSTER_MAINTENANCE_TRY_LATER`` during maintenance, so try
+                again in a few minutes.
             OSError: The path does not exist or cannot be read.
         """
         endpoint = f'/apps/{_q(app_id)}/commit'
@@ -341,8 +352,8 @@ class Deploys(_Group):
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
-            access_token: A GitHub personal access token. Pass ``'@'`` to
-                remove the webhook.
+            access_token: A GitHub personal access token, at most 255
+                characters. Pass ``'@'`` to remove the webhook.
 
         Returns:
             The webhook URL, or ``''`` after a removal.
@@ -379,8 +390,8 @@ class Deploys(_Group):
         Raises:
             SquareCloudAPIError: 400 ``GIT_ALREADY_CONFIGURED`` when the
                 application is already linked, so unlink it first. 403
-                ``GITHUB_NOT_CONNECTED`` when your account has no GitHub App
-                installation. 403 ``REPOSITORY_NOT_AVAILABLE`` when none of
+                ``GITHUB_NOT_CONNECTED`` when your Square Cloud account has no
+                connected GitHub account. 403 ``REPOSITORY_NOT_AVAILABLE`` when none of
                 your installations covers the repository. 403
                 ``REPOSITORY_PERMISSION_REQUIRED`` when you have no write
                 access to it. 409 ``REPOSITORY_BRANCH_ALREADY_CONFIGURED``
@@ -416,6 +427,9 @@ class Deploys(_Group):
 
     def list(self, app_id: str) -> builtins.list[builtins.list[t.DeployEvent]]:
         """Return the application's recent Git deploys.
+
+        Workspace members need the manager role or above. The view role
+        gets 403 ``PERMISSION_DENIED``.
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
@@ -462,6 +476,7 @@ class Envs(_Group):
     A change while another one is in progress fails with 409 ``ENV_BUSY``,
     so try again. Static applications have no environment variables, so
     every method fails for them with 400 ``STATIC_APP_ENV_NOT_SUPPORTED``.
+    A value can span several lines, such as a PEM key in quotes.
     """
 
     def get(self, app_id: str) -> t.EnvVars:
@@ -486,7 +501,10 @@ class Envs(_Group):
 
         Raises:
             SquareCloudAPIError: 400 ``TOO_MANY_ENV_VARS`` when the
-                application would have more than 256 variables.
+                application would have more than 256 variables. 409
+                ``ENV_FILE_UNPARSEABLE`` when the application's ``.env`` file
+                has a quote that is never closed. :meth:`replace` rewrites
+                the file and fixes it.
         """
         return self._c._r('POST', f'/apps/{_q(app_id)}/envs', json_body={'envs': envs})
 
@@ -517,6 +535,10 @@ class Envs(_Group):
         Returns:
             The variables that remain. An API key without the ``envs:read``
             scope gets ``{}``.
+
+        Raises:
+            SquareCloudAPIError: 409 ``ENV_FILE_UNPARSEABLE``, as on
+                :meth:`set`.
         """
         names = [keys] if isinstance(keys, str) else list(keys)
         return self._c._r(
@@ -570,7 +592,10 @@ class Files(_Group):
 
         Raises:
             SquareCloudAPIError: 404 ``FILE_NOT_FOUND`` when the file does
-                not exist. 413 ``FILE_TOO_LARGE`` when it is over 10 MB.
+                not exist. 413 ``FILE_TOO_LARGE`` when it is over 10 MB. 429
+                ``RATE_LIMITED`` when 4 reads are already in progress for
+                your account. Unlike the account block, it clears as soon as
+                one of them ends, so read files a few at a time.
         """
         r = self._c._r(
             'GET',
@@ -594,7 +619,9 @@ class Files(_Group):
         Raises:
             SquareCloudAPIError: ``FILE_TOO_LARGE`` with status 0 when the
                 content is over 10 MB, in which case nothing is sent. Use
-                :meth:`Apps.commit` for larger files.
+                :meth:`Apps.commit` for larger files. 400
+                ``SUBDOMAIN_REQUIRED`` when you write the configuration file
+                of a website without a ``SUBDOMAIN``.
         """
         endpoint = f'/apps/{_q(app_id)}/files'
         # Every character takes at least one byte, so text that is too long
@@ -633,6 +660,11 @@ class Files(_Group):
             app_id: The application id (see :class:`Apps` for workspace apps).
             path: The current path.
             to: The new path.
+
+        Raises:
+            SquareCloudAPIError: 403 ``PERMISSION_DENIED`` when a workspace
+                Maintainer moves a directory that holds a restricted file,
+                such as an ``.env`` file.
         """
         self._c._request(
             'PATCH',
@@ -645,7 +677,12 @@ class Files(_Group):
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
-            path: The file to delete.
+            path: The file or directory to delete.
+
+        Raises:
+            SquareCloudAPIError: 403 ``PERMISSION_DENIED`` when a workspace
+                Maintainer deletes a directory that holds a restricted file,
+                such as an ``.env`` file.
         """
         self._c._request(
             'DELETE', f'/apps/{_q(app_id)}/files', json_body={'path': path}
@@ -782,7 +819,9 @@ class Network(_Group):
         """Return the DNS records to create for the application's custom domain.
 
         Each record's ``status`` shows whether it is validated yet, and its
-        ``errors`` explain why not.
+        ``errors`` explain why not. For a TXT record, ``observed`` shows what
+        public DNS holds. The domain is ready once every record that is
+        neither ``fallback`` nor ``optional`` is ``'active'``.
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
@@ -810,7 +849,8 @@ class Network(_Group):
                 for a Square Cloud domain. 409 ``DOMAIN_ALREADY_EXISTS``
                 when another account uses the domain. 403
                 ``LOAD_BALANCER_LIMIT_REACHED`` when the domain is already
-                on as many of your applications as your plan allows.
+                on as many of your applications as your plan allows. 400
+                ``NOT_A_WEBSITE`` when the application has no subdomain.
         """
         self._c._request(
             'POST',
@@ -823,8 +863,31 @@ class Network(_Group):
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
+
+        Raises:
+            SquareCloudAPIError: 400 ``NO_DOMAIN`` when the application has
+                no domain.
         """
         self._c._request('POST', f'/apps/{_q(app_id)}/network/purge_cache')
+
+    def outbound(self, app_id: str) -> t.NetworkOutbound:
+        """Return the connections the application opened in the last 15 minutes.
+
+        Each host shows how many new connections went to it and up to 3 of
+        the addresses reached. At most 64 hosts are listed, and ``other``
+        counts the rest. The call allows 10 calls a minute per application,
+        and workspace members need the manager role or above.
+
+        Args:
+            app_id: The application id (see :class:`Apps` for workspace apps).
+
+        Raises:
+            SquareCloudAPIError: 409 ``OUTBOUND_UNAVAILABLE`` when Square
+                Cloud does not record the application's outbound
+                connections. 500 ``OUTBOUND_FAILED`` when they could not be
+                read.
+        """
+        return self._c._r('GET', f'/apps/{_q(app_id)}/network/outbound')
 
 
 class AsyncNetwork(_AsyncGroup):
@@ -837,3 +900,4 @@ class AsyncNetwork(_AsyncGroup):
     dns = _aio(Network.dns)
     set_domain = _aio(Network.set_domain)
     purge_cache = _aio(Network.purge_cache)
+    outbound = _aio(Network.outbound)

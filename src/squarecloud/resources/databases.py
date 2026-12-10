@@ -18,7 +18,11 @@ class Databases(_Group):
 
     Reach it as ``client.databases``. Its nested group ``snapshots`` takes
     and restores database snapshots. Every ``database_id`` is the id that
-    :meth:`create` returns.
+    :meth:`create` returns. To act on a database that someone shared with
+    you through a workspace, pass the composite id
+    ``'<databaseId>-<workspaceId>'`` instead. What a member can do depends
+    on their role, and :meth:`update` and :meth:`delete` are for the owner
+    only.
     """
 
     def __init__(self, client: SquareCloud) -> None:
@@ -39,8 +43,8 @@ class Databases(_Group):
                 or ``'postgres'``.
             version: The engine version. A major version such as ``'8'``
                 works.
-            memory: The memory to allocate, as an ``int`` in MB. A float or
-                a string fails with 400 ``INVALID_MEMORY``.
+            memory: The memory to allocate, as an ``int`` in MB, at most
+                32768. A float or a string fails with 400 ``INVALID_MEMORY``.
 
         Returns:
             The new database, with its ``password``, ``connection_url`` and
@@ -68,8 +72,11 @@ class Databases(_Group):
     def get(self, database_id: str) -> t.Database:
         """Return the database's name, owner, engine, memory and port.
 
+        A workspace member with the view or manager role gets no ``port``.
+
         Args:
-            database_id: The database id.
+            database_id: The database id (see :class:`Databases` for
+                workspace databases).
         """
         return self._c._r('GET', f'/databases/{_q(database_id)}')
 
@@ -82,12 +89,21 @@ class Databases(_Group):
     ) -> None:
         """Rename the database or change its memory.
 
-        Pass at least one of ``name`` and ``ram``.
+        Pass at least one of ``name`` and ``ram``. Changing the memory
+        restarts PostgreSQL, MySQL and Redis databases, while MongoDB
+        resizes without a restart.
 
         Args:
             database_id: The database id.
             name: The new display name.
-            ram: The new memory, as an ``int`` in MB.
+            ram: The new memory, as an ``int`` in MB. It goes from 1024, or
+                512 for Redis, up to 32768.
+
+        Raises:
+            SquareCloudAPIError: 409 ``UPGRADE_IN_PROGRESS`` or
+                ``RESTORE_IN_PROGRESS`` while the database moves to a new
+                version or a snapshot restore runs. Nothing is changed, so
+                try again when it ends.
         """
         body = {'name': name, 'ram': ram}
         self._c._request(
@@ -103,8 +119,10 @@ class Databases(_Group):
             database_id: The database id.
 
         Raises:
-            SquareCloudAPIError: 409 ``RESTORE_IN_PROGRESS`` while a
-                snapshot restore is running. Try again when it ends.
+            SquareCloudAPIError: 409 ``RESTORE_IN_PROGRESS`` or
+                ``UPGRADE_IN_PROGRESS`` while a snapshot restore runs or the
+                database moves to a new version. Nothing is deleted, so try
+                again when it ends.
         """
         self._c._request('DELETE', f'/databases/{_q(database_id)}')
 
@@ -123,7 +141,9 @@ class Databases(_Group):
                 ``CONTAINER_NOT_FOUND``, ``CONTAINER_INSUFFICIENT_DISK_SPACE``,
                 ``CONTAINER_NETWORK_CONFLICT``, ``ACTION_FAILED`` or
                 ``RESTORE_IN_PROGRESS``. After ``RESTORE_IN_PROGRESS``, try
-                again when the restore ends.
+                again when the restore ends. 503 ``ACTION_FAILED`` means
+                Square Cloud could not confirm the start, which may still
+                have happened, so check :meth:`status` before you try again.
         """
         self._c._request(
             'POST', f'/databases/{_q(database_id)}/start', min_timeout=_SLOW
@@ -140,7 +160,9 @@ class Databases(_Group):
 
         Raises:
             SquareCloudAPIError: A refused stop is a 409 with the same codes
-                as :meth:`start`, such as ``CONTAINER_ALREADY_STOPPED``.
+                as :meth:`start`, such as ``CONTAINER_ALREADY_STOPPED``. 503
+                ``ACTION_FAILED`` means the stop may still have happened, as
+                on :meth:`start`.
         """
         self._c._request(
             'POST', f'/databases/{_q(database_id)}/stop', min_timeout=_SLOW
@@ -182,12 +204,22 @@ class Databases(_Group):
             'GET', f'/databases/{_q(database_id)}/metrics', query={'range': range}
         )
 
-    def status_all(self) -> list[t.StatusListItem]:
+    def status_all(self, *, workspace_id: str | None = None) -> list[t.StatusListItem]:
         """Return whether each of your databases is running, and its usage.
 
         Stopped databases are included, without ``cpu`` and ``ram``.
+
+        Args:
+            workspace_id: List the databases shared with this workspace
+                instead of your own.
+
+        Raises:
+            SquareCloudAPIError: 404 ``WORKSPACE_NOT_FOUND`` when you do not
+                belong to the workspace.
         """
-        return self._c._r('GET', '/databases/status')
+        return self._c._r(
+            'GET', '/databases/status', query={'workspaceId': workspace_id}
+        )
 
     def certificate(self, database_id: str) -> str:
         """Return the database's TLS certificate, base64-encoded.
@@ -206,7 +238,11 @@ class Databases(_Group):
     ) -> str:
         """Replace the database's password or TLS certificate.
 
-        The database must be running.
+        The database must be running. A password reset restarts Redis, which
+        drops its connections, while MySQL, PostgreSQL and MongoDB keep the
+        open connections that used the old password. A certificate reset
+        restarts the database and can take about 30 seconds. The call waits
+        at least 120 seconds for the answer.
 
         Args:
             database_id: The database id.
@@ -215,11 +251,18 @@ class Databases(_Group):
         Returns:
             The new password, or ``''`` after a certificate reset. Fetch the
             new certificate with :meth:`certificate`.
+
+        Raises:
+            SquareCloudAPIError: 409 ``UPGRADE_IN_PROGRESS`` or
+                ``RESTORE_IN_PROGRESS`` while the database moves to a new
+                version or a snapshot restore runs. Nothing is replaced, so
+                try again when it ends.
         """
         r = self._c._r(
             'POST',
             f'/databases/{_q(database_id)}/credentials/reset',
             json_body={'reset': reset},
+            min_timeout=_SLOW,
         )
         return str((r or {}).get('password') or '')
 

@@ -9,7 +9,6 @@ import json
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator
-from types import TracebackType
 from typing import TYPE_CHECKING, Any, cast
 
 from . import _wire
@@ -66,12 +65,7 @@ class Realtime:
         """Return the feed for use in a ``with`` block."""
         return self
 
-    def __exit__(
-        self,
-        _type: type[BaseException] | None,
-        _value: BaseException | None,
-        _tb: TracebackType | None,
-    ) -> None:
+    def __exit__(self, *_: object) -> None:
         """Close the feed when the ``with`` block ends."""
         self.close()
 

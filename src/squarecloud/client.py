@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 from . import _wire, types
+from ._group import _aio
 from ._transport import Body as Body
 from ._transport import HTTPTransport, Response, Transport
 from ._wire import (
@@ -72,7 +73,7 @@ __all__ = [
 ]
 
 # The single version source: pyproject.toml reads it (tool.hatch.version).
-__version__ = '5.1.0'
+__version__ = '5.2.0'
 
 BASE_URL = 'https://api.squarecloud.app/v2'
 USER_AGENT = f'squarecloud-sdk-py/{__version__}'
@@ -92,12 +93,13 @@ class SquareCloud:
         base_url: The API address. A trailing ``/`` is removed.
         timeout: How many seconds each connect, send or read may take.
             Calls the API can hold open for a long time wait at least 120
-            seconds: start, stop and restart, database creation, snapshot
-            create and restore, and ``ai.chat``. A value of 0 or less
-            disables every timeout, including that 120-second minimum.
+            seconds: start, stop and restart, database creation, database
+            credential resets, snapshot create and restore, ``ai.chat`` and
+            ``ai.decide``. A value of 0 or less disables every timeout,
+            including that 120-second minimum.
         max_retries: How many times to retry a failure that is safe to
             repeat. Those are a network error on a ``GET`` request, 503
-            ``UPLOAD_BUSY`` or ``ANALYTICS_BUSY`` on any request, and 503
+            ``ANALYTICS_BUSY`` on any request, and 503
             ``DATABASE_UNAVAILABLE`` on a ``GET`` request. Each attempt waits
             longer than the last. A timeout and a 429 are never retried. A
             negative value counts as 0.
@@ -184,7 +186,7 @@ class SquareCloud:
         """Send one call and apply the retry policy.
 
         Network errors are retried on GET only, and timeouts never. 503
-        UPLOAD_BUSY and ANALYTICS_BUSY are retried on any method. 503
+        ANALYTICS_BUSY is retried on any method. 503
         DATABASE_UNAVAILABLE is retried on GET only, because it can arrive
         after a mutation was applied. A 429 is never retried.
 
@@ -316,7 +318,9 @@ class SquareCloud:
 
         Args:
             url: The snapshot's download ``url``, from a snapshot ``list``
-                or ``create``. It is valid for 1 hour.
+                or ``create``. The one from ``create`` is valid for 1 hour,
+                and a listed one can have as little as about 15 minutes
+                left.
             dest: A file path, or a directory to keep the snapshot's own
                 file name. A path that ends with a separator is created as a
                 directory.
@@ -413,12 +417,4 @@ class AsyncSquareCloud:
         """
         self._sync.close()
 
-    async def download_snapshot(self, url: str, dest: str | os.PathLike[str]) -> str:
-        """Download a snapshot to a local file.
-
-        This is the async version of :meth:`SquareCloud.download_snapshot`,
-        with the same arguments, result and errors.
-        """
-        import asyncio
-
-        return await asyncio.to_thread(self._sync.download_snapshot, url, dest)
+    download_snapshot = _aio(SquareCloud.download_snapshot)

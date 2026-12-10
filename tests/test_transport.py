@@ -263,9 +263,11 @@ def test_calls_the_server_holds_open_wait_longer() -> None:
     c.databases.create('db', type='redis', version='7', memory=256)
     c.apps.snapshots.create(APP)
     c.databases.snapshots.restore(DB, 'n', 'v')
+    c.databases.reset_credentials(DB, 'certificate')
     c.ai.chat({'messages': []})
+    c.ai.decide({'state': 's', 'questions': {}})
     c.apps.get(APP)
-    assert [x.timeout for x in t.calls] == [120] * 9 + [7]  # AI included
+    assert [x.timeout for x in t.calls] == [120] * 11 + [7]  # AI included
     c2, t2 = client(FakeResponse(200), timeout=900)
     c2.apps.start(APP)
     assert t2.calls[0].timeout == 900  # never lowered
@@ -393,11 +395,20 @@ def test_database_start_stop_409_raises(action: str, code: str) -> None:
 
 
 def test_busy_gives_up_after_max_retries() -> None:
-    c, t = client(*[err(503, 'UPLOAD_BUSY') for _ in range(3)])
+    c, t = client(*[err(503, 'ANALYTICS_BUSY') for _ in range(3)])
+    with pytest.raises(SquareCloudAPIError) as info:
+        c.apps.network.logs(APP, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')
+    assert info.value.code == 'ANALYTICS_BUSY'
+    assert len(t.calls) == 3
+
+
+def test_upload_busy_is_no_longer_retried() -> None:
+    """The API stopped sending it, so it is a plain 503 like any other."""
+    c, t = client(err(503, 'UPLOAD_BUSY'))
     with pytest.raises(SquareCloudAPIError) as info:
         c.apps.commit(APP, b'PK')
-    assert info.value.code == 'UPLOAD_BUSY'
-    assert len(t.calls) == 3
+    assert (info.value.status, info.value.code) == (503, 'UPLOAD_BUSY')
+    assert len(t.calls) == 1
 
 
 # Request shape --------------------------------------------------------------

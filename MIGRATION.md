@@ -1,6 +1,6 @@
 # Migrating from v4 to v5
 
-v5 is a rewrite. The SDK is now synchronous by default, with an `await` client next to it. It has zero dependencies, groups its methods by resource, returns plain dicts typed as `TypedDict`, and raises a single exception type. It covers all 69 operations of the Square Cloud API.
+v5 is a rewrite. The SDK is now synchronous by default, with an `await` client next to it. It has zero dependencies, groups its methods by resource, returns plain dicts typed as `TypedDict`, and raises a single exception type. It covers all 74 operations of the Square Cloud API.
 
 ## At a glance
 
@@ -109,7 +109,7 @@ Responses are `TypedDict`s in `squarecloud.types`, with the same names as in the
 | `TooManyRequests` | `e.status == 429` (`RATE_LIMITED`, `KEEP_CALM`) |
 | `FewMemory`, never raised because the API sends `INSUFFICIENT_MEMORY` | `e.code == 'INSUFFICIENT_MEMORY'` |
 | `InvalidDomain`, for the `REGEX_VALIDATION` code the API no longer sends | `e.code == 'INVALID_DOMAIN'` |
-| `RequestError` for 403 and 503 | `e.code` in `MISSING_SCOPE`, `RESOURCE_NOT_ALLOWED`, `BLOCKED_PATH`, `UPLOAD_BUSY`, ... |
+| `RequestError` for 403 and 503 | `e.code` in `MISSING_SCOPE`, `RESOURCE_NOT_ALLOWED`, `BLOCKED_PATH`, `DATABASE_UNAVAILABLE`, ... |
 | `aiohttp` exceptions leaking | `e.status == 0` with `e.code` `NETWORK_ERROR` or `TIMEOUT`, and the original exception in `e.cause` |
 | — | `e.status == 0` with `FILE_TOO_LARGE` or `INVALID_ID`, for local checks that stopped the call before anything was sent |
 | A proxy HTML page or another body that is not JSON leaking | `UNKNOWN_ERROR` with the real status and the message `HTTP <status>`, or `Invalid JSON in HTTP <status> response` on a success status |
@@ -151,3 +151,28 @@ async with squarecloud.AsyncSquareCloud(key) as client:
         async for event in stream:
             print(event['data'])
 ```
+
+## From 5.1 to 5.2
+
+5.2 only adds to 5.1, so code written for 5.1 keeps working unchanged.
+
+| 5.1 | 5.2 | notes |
+|---|---|---|
+| — | `ai.decide(request)` | Asks typed questions (`noul`, `choice`, `score`) about some content and returns a `Decision` with one answer each |
+| — | `apps.network.outbound(id)` | The application's outbound connections of the last 15 minutes, as `NetworkOutbound` |
+| — | `workspaces.update(id, *, name=None, icon=<unset>)` | Renames a workspace or changes its icon. `icon=None` removes the icon |
+| — | `workspaces.databases.add(workspace_id, database_id)` / `remove(workspace_id, database_id)` | Shares a database with a workspace. Members reach it as `'<databaseId>-<workspaceId>'` |
+| `databases.status_all()` | `databases.status_all(*, workspace_id=None)` | Lists the databases shared with a workspace |
+| `workspaces.members.add(ws, code, group)` | `add(ws, code, group, *, expires_at=None)` | An optional access deadline |
+| `workspaces.members.update(ws, member_id, group)` | `update(ws, member_id, group=None, *, expires_at=<unset>, alerts=None)` | `group` becomes optional. `expires_at=None` removes the deadline, and leaving it out keeps it |
+| `workspaces.apps.add(ws, app_id)` | `add(ws, app_id)`, where `app_id` can be a list | Shares up to 20 applications at once, all or nothing |
+
+New types: `Decision`, `DecisionRequest`, `DecisionQuestion`, `DecisionAnswer`, `DecisionUsage`, `NetworkOutbound`, `OutboundHost`, `OutboundWindow`, `OutboundOther`, `OutboundMinute`, `WorkspaceDatabase`, `WorkspaceIcon`, `WorkspaceIconName`, `WorkspaceIconColor`, `WorkspaceOwnerFeatures`, `WorkspaceUpdated` and `ChatTextPart`. New fields: `Plan.anchor_day`, `DNSRecord.proxied`, `optional` and `observed`, `Workspace.databases`, `icon` and `owner_features`, `WorkspaceMember.expires_at`, `alerts` and `last_active_at`, `ChatRequest.stop` and `reasoning_effort`, and text parts in `ChatMessage.content`.
+
+What to check in your code:
+
+- `Database.port` is now optional, because a workspace member with the view or manager role does not get it. Read it with `db.get('port')`.
+- A 503 `ACTION_FAILED` on a start, stop or restart means the action may still have happened. Code that treated every `ACTION_FAILED` as a 409 refusal should check the status first.
+- The SDK no longer retries 503 `UPLOAD_BUSY`, which the API stopped sending. `UPLOAD_BUSY` and `STORAGE_UPLOAD_FAILED` stay in the known codes as deprecated.
+- `databases.reset_credentials()` now waits at least 120 seconds, because a certificate reset restarts the database.
+- `ChatMessage.content` can be a list of text parts. A reply still carries a string, so code that type-checks a reply's `content` may need an `isinstance(content, str)` check.
