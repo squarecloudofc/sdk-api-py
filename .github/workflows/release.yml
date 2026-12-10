@@ -25,12 +25,7 @@ jobs:
       - run: uv build
       - name: Check the tag matches the version
         run: test -f "dist/squarecloud_api-${GITHUB_REF_NAME#v}-py3-none-any.whl"
-      # Trusted publishing first; the token only until the PyPI trusted publisher is configured.
-      # --check-url skips files a failed first attempt already uploaded.
+      # PyPI trusted publishing (OIDC), set up on pypi.org for this repository and release.yml: no token.
+      # --check-url skips files a failed attempt already uploaded, so a rerun can finish the job.
       - name: Publish
-        env:
-          PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
-        run: >-
-          uv publish --trusted-publishing always ||
-          UV_PUBLISH_TOKEN="$PYPI_API_TOKEN" uv publish --trusted-publishing never
-          --check-url https://pypi.org/simple/
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/
