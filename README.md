@@ -1,10 +1,10 @@
-<div align="center">
-  <img alt="Square Cloud Banner" src="https://cdn.squarecloud.app/png/github-readme.png">
-</div>
+<p align="center">
+  <a href="https://docs.squarecloud.app/en/sdks/introduction"><img alt="Square Cloud SDK for Python" src="https://cdn.squarecloud.app/png/github/cover/sdk-python.png" width="100%"></a>
+</p>
 
-<h1 align="center">squarecloud-api</h1>
+<h1 align="center">Square Cloud SDK for Python</h1>
 
-<p align="center">The official Python SDK for the <a href="https://squarecloud.app" target="_blank">Square Cloud</a> API.</p>
+<p align="center"><code>squarecloud-api</code> is the official Python client for <a href="https://squarecloud.app/en">Square Cloud</a>, the all-in-one cloud hosting platform, sync and async. Deploy, control and monitor applications and databases from your own code.</p>
 
 <div align="center">
   <a href="https://pypi.org/project/squarecloud-api/"><img alt="PyPI Version" src="https://img.shields.io/pypi/v/squarecloud-api"></a>
@@ -18,9 +18,28 @@
 - Uploads and snapshot downloads **stream** from and to disk, and realtime logs and status arrive through an **iterator** or `async for`.
 - **One error type**, `SquareCloudAPIError`, for every API error, network failure and failed local check.
 
+<table>
+<tr>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/cloud-dark.png"><img alt="A cloud that takes an upload" src="https://cdn.squarecloud.app/png/github/tile/cloud-light.png" width="100%"></picture><br><b>Deploy</b><br>Create an application from a zip and commit new files.</td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/controls-dark.png"><img alt="Three applications with start, stop and restart buttons" src="https://cdn.squarecloud.app/png/github/tile/controls-light.png" width="100%"></picture><br><b>Control</b><br>Start, stop, restart and read the status.</td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/streams-dark.png"><img alt="Lines of a live log" src="https://cdn.squarecloud.app/png/github/tile/streams-light.png" width="100%"></picture><br><b>Follow in real time</b><br>Logs and usage as they happen.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/databases-dark.png"><img alt="A database cylinder" src="https://cdn.squarecloud.app/png/github/tile/databases-light.png" width="100%"></picture><br><b>Databases</b><br>PostgreSQL, MySQL, MongoDB and Redis.</td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/snapshots-dark.png"><img alt="Snapshots on a timeline" src="https://cdn.squarecloud.app/png/github/tile/snapshots-light.png" width="100%"></picture><br><b>Snapshots</b><br>Create, download and restore.</td>
+<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/tile/domains-dark.png"><img alt="An address bar with a padlock" src="https://cdn.squarecloud.app/png/github/tile/domains-light.png" width="100%"></picture><br><b>Domains and network</b><br>Custom domains, analytics and cache.</td>
+</tr>
+</table>
+
 [Documentation](https://docs.squarecloud.app/en/sdks/py/client) · [Releases](https://github.com/squarecloudofc/sdk-api-py/releases) · [Migration guide](https://github.com/squarecloudofc/sdk-api-py/blob/main/MIGRATION.md)
 
+Other official SDKs: [JavaScript and TypeScript](https://github.com/squarecloudofc/sdk-api-js) · [Go](https://github.com/squarecloudofc/sdk-api-go) · [Blob Storage for JavaScript](https://github.com/squarecloudofc/sdk-blob-js). No code to write? Use the [CLI](https://github.com/squarecloudofc/cli), the [GitHub Action](https://github.com/squarecloudofc/github-action) or the [VS Code extension](https://github.com/squarecloudofc/vscode-extension).
+
+**On this page:** [Installation](#installation) · [API key](#api-key) · [Quick start](#quick-start) · [Configuration](#configuration) · [API](#api) · [Usage](#usage) · [Errors](#errors) · [Retries, timeouts and rate limits](#retries-timeouts-and-rate-limits) · [Development](#development)
+
 ## Installation
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/install-dark.png"><img alt="One command installs the SDK" src="https://cdn.squarecloud.app/png/github/band/install-light.png" width="100%"></picture></p>
 
 ```bash
 pip install squarecloud-api
@@ -32,9 +51,13 @@ Requires Python 3.11 or newer.
 
 ## API key
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/key-dark.png"><img alt="An API key, its scopes and what it can reach" src="https://cdn.squarecloud.app/png/github/band/key-light.png" width="100%"></picture></p>
+
 Create one at [squarecloud.app/account/security](https://squarecloud.app/account/security). You can limit a key to scopes, such as `apps:read` or `apps:deploy`, and to specific applications or databases. A call outside those limits raises `SquareCloudAPIError` with 403 `MISSING_SCOPE` or `RESOURCE_NOT_ALLOWED`, and list calls return only the resources the key can see. An unknown, revoked or expired key gets 401 `ACCESS_DENIED`.
 
 ## Quick start
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/quick-dark.png"><img alt="Your code calls the API and the application is online" src="https://cdn.squarecloud.app/png/github/band/quick-light.png" width="100%"></picture></p>
 
 ```python
 import os
@@ -120,6 +143,8 @@ logging.getLogger('squarecloud').setLevel(logging.DEBUG)
 
 ## API
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/api-dark.png"><img alt="Typed calls to every part of the platform" src="https://cdn.squarecloud.app/png/github/band/api-light.png" width="100%"></picture></p>
+
 Every application id can also be the composite `'<appId>-<workspaceId>'`, and every database id the composite `'<databaseId>-<workspaceId>'`, to act on a resource someone shared with you through a workspace. Optional arguments are keyword-only, except the `path` of `apps.files.list` and the `group` of `workspaces.members.update`.
 
 | Group | Methods |
@@ -163,6 +188,8 @@ Responses are `TypedDict`s from `squarecloud.types`. They are plain dicts that k
 
 ### Uploads
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/uploads-dark.png"><img alt="A zip goes up and the application is online" src="https://cdn.squarecloud.app/png/github/band/uploads-light.png" width="100%"></picture></p>
+
 `apps.create` and `apps.commit` take a path, `bytes` or a binary file object, and stream it, so a path or a seekable file is never loaded into memory. A commit unpacks a `.zip` into `path`, the application root by default. Any other file lands at `path/<filename>`. The filename is `filename=`, else the file's own name, else `app.zip` on create and `commit.zip` on commit. A file over 100 MB fails locally with `FILE_TOO_LARGE` before anything is sent. Uploads have no timeout.
 
 ```python
@@ -173,6 +200,8 @@ client.apps.commit(created['id'], b'print(1)', path='/src', filename='main.py')
 
 ### Files
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/files-dark.png"><img alt="Read, change and save the files of an application" src="https://cdn.squarecloud.app/png/github/band/files-light.png" width="100%"></picture></p>
+
 ```python
 client.apps.files.write(app_id, '/config.json', '{"debug": false}')  # str or bytes
 data: bytes = client.apps.files.read(app_id, '/config.json')
@@ -182,6 +211,8 @@ client.apps.files.move(app_id, '/config.json', '/config.old.json')
 A `str` is sent as text. `bytes` are sent base64-encoded, which keeps binary content intact and takes about 1.33 times the size on the wire. Empty content (`''` or `b''`) creates an empty file. Content over 10 MB fails locally with `FILE_TOO_LARGE`, and content over 1 MiB is sent without a timeout, like an upload. Content the API cannot decode is 400 `INVALID_CONTENT`. `read` always asks for base64 and returns the decoded `bytes`, and a file over 10 MB is 413 `FILE_TOO_LARGE`. Reads fail with 429 `RATE_LIMITED` when 4 of them are already in progress for your account, which clears as soon as one ends, so read files a few at a time. Writing a website's configuration file without a `SUBDOMAIN` is 400 `SUBDOMAIN_REQUIRED`. A workspace member with the maintain role or a lower one does not see the application's restricted files, such as `.env` files and the configuration file, and gets 403 `PERMISSION_DENIED` when moving or deleting a directory that holds one. `list` of a missing directory is 404 `FILE_NOT_FOUND`, and a protected path is 403 `BLOCKED_PATH`. Paths are at most 256 characters.
 
 ### Snapshots
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/update-dark.png"><img alt="A snapshot, the new version and the application online again" src="https://cdn.squarecloud.app/png/github/band/update-light.png" width="100%"></picture></p>
 
 `create` returns `{'pending': True}` while the API is still generating the snapshot, which it signals with HTTP 202 `SNAPSHOT_PROCESSING`. The snapshot then appears in `list` on its own, usually within 2 minutes. Poll `list` and do not call `create` again, because it allows one call every 3 minutes and each call counts against your plan's daily snapshot quota. An API key without `snapshots:read` gets `{'pending': False}` with `url` and `key` set to `''`.
 
@@ -214,6 +245,8 @@ A restore can fail with 400 `MISSING_PARAMETERS`, `INVALID_SNAPSHOT_ID` or `INVA
 
 ### Realtime
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/realtime-dark.png"><img alt="Live logs and usage from the application" src="https://cdn.squarecloud.app/png/github/band/realtime-light.png" width="100%"></picture></p>
+
 ```python
 with client.apps.realtime(app_id) as stream:
     for event in stream:
@@ -230,6 +263,8 @@ Every event has `event`, `data` (the raw text of the event) and `id`. The HTTP s
 The client's `timeout` applies only until the feed opens. The loop ends when the API closes the feed after its 10-minute limit, on `REALTIME_DISCONNECTED`, or when you call `stream.close()`, which is safe from any thread and also stops a wait. With `AsyncSquareCloud`, use `async with client.apps.realtime(app_id) as stream:` and `async for event in stream:`. Each account can have up to 5 open feeds, and each application up to 30.
 
 ### GitHub deploys
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/github-dark.png"><img alt="A push on GitHub puts the new version online" src="https://cdn.squarecloud.app/png/github/band/github-light.png" width="100%"></picture></p>
 
 ```python
 # A GitHub webhook: returns its URL ('' when removed with '@')
@@ -248,6 +283,8 @@ Linking needs the `apps:deploy` scope and a GitHub account connected to Square C
 A repository and branch can be linked to only one application across all accounts. Another link fails with 409 `REPOSITORY_BRANCH_ALREADY_CONFIGURED`, and the other application's id appears in `message` only when that application is yours. To link again, unlink first, or the call fails with 400 `GIT_ALREADY_CONFIGURED`. Unlinking without a link fails with 400 `GIT_NOT_CONFIGURED`. Link and unlink share a limit of 3 calls per minute. In a workspace, `deploys.list` needs the manager role or above.
 
 ## Errors
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/errors-dark.png"><img alt="One error type, with its code and message" src="https://cdn.squarecloud.app/png/github/band/errors-light.png" width="100%"></picture></p>
 
 Every API and network failure raises `SquareCloudAPIError` with `status`, `code`, `message`, `method`, `path` and `cause`. The `path` looks like `'/v2/apps/...'` and never includes the query string. Local file problems, such as a missing upload path or a download destination you cannot write to, raise `OSError`.
 
@@ -273,6 +310,8 @@ except SquareCloudAPIError as e:
 - `str(e)` is `<METHOD> <path>: HTTP <status> <CODE>: <message>`. The `HTTP <status>` part is left out when the status is `0`, and the `: <message>` part when the message is empty.
 
 ## Retries, timeouts and rate limits
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/retries-dark.png"><img alt="A call that waits, tries again and works" src="https://cdn.squarecloud.app/png/github/band/retries-light.png" width="100%"></picture></p>
 
 - **Timeouts.** `timeout`, 30 seconds by default, applies to each connect, send and read. Calls the API holds open wait at least 120 seconds: `start`, `stop` and `restart` of applications and databases, `databases.create`, `databases.reset_credentials`, and snapshot `create` and `restore`. So do `ai.chat()` and `ai.decide()`, which answer within 90 seconds or fail with 503 `server_overloaded`. A larger `timeout` wins, and a `timeout` of 0 or less disables every timeout, including that minimum. Uploads and `files.write` calls over 1 MiB have no timeout, and `realtime()` is timed only until it opens.
 - **Retries.** The SDK retries only what is safe to repeat, up to `max_retries` times, which is 2 by default. It retries network errors on `GET`, including a body cut off mid-read, realtime opens, and `download_snapshot()` before the download starts. It also retries 503 `ANALYTICS_BUSY` on any method, and 503 `DATABASE_UNAVAILABLE` on `GET`. Each wait is 500 ms × 2ⁿ, where n counts the retries from 0, capped at 8 seconds and randomly shortened by up to half.
@@ -311,3 +350,7 @@ Contributors:
 
 - Robert Nogueira ([@robert-nogueira](https://github.com/robert-nogueira))
 - Jhonatan Jeferson ([@Jhonatan-Jeferson](https://github.com/Jhonatan-Jeferson))
+
+<p align="center">
+  <a href="https://squarecloud.app/en/signup"><img alt="Square Cloud: all-in-one cloud hosting. Applications, databases, storage, network and AI in one place" src="https://cdn.squarecloud.app/png/github/cover/footer-en.png" width="100%"></a>
+</p>
