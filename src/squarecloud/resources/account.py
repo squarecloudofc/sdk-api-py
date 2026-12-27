@@ -91,7 +91,8 @@ class AI(_Group):
 
         Args:
             request: The request body, with ``messages`` and optionally
-                ``model`` and other OpenAI parameters.
+                other OpenAI parameters. User messages can carry images, at
+                most 3 in the whole request.
 
         Returns:
             The completion, in the OpenAI format.
@@ -151,7 +152,7 @@ class AI(_Group):
                 your plan allows. 403 ``upgrade_required`` on a plan without
                 AI. 429 ``rate_limit_exceeded`` and the other limits it
                 shares with :meth:`chat`. 503 ``server_overloaded`` when
-                every model is busy, which is safe to send again shortly.
+                the model is busy, which is safe to send again shortly.
         """
         return self._c._request(
             'POST', '/ai/decisions', json_body=request, raw=True, min_timeout=_SLOW

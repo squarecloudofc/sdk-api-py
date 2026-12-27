@@ -1,7 +1,7 @@
 [project]
 name = "squarecloud-api"
 dynamic = ["version"]  # from __version__ in src/squarecloud/client.py
-description = "The official Python SDK for the Square Cloud API"
+description = "Square Cloud SDK for Python, sync and async: deploy, control and monitor Discord bots, websites, APIs and databases."
 authors = [{ name = "Square Cloud", email = "support@squarecloud.app" }]
 maintainers = [{ name = "Robert Nogueira", email = "robertlucasnogueira@gmail.com" }]
 license = "MIT"
@@ -9,8 +9,28 @@ license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
-keywords = ["squarecloud", "api", "sdk", "hosting"]
+keywords = [
+    "squarecloud",
+    "square cloud",
+    "square cloud api",
+    "python",
+    "asyncio",
+    "sdk",
+    "api client",
+    "hosting",
+    "cloud hosting",
+    "deploy",
+    "discord bot",
+    "bot hosting",
+    "website hosting",
+    "database hosting",
+]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
@@ -18,7 +38,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "Operating System :: OS Independent",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
 
@@ -26,6 +47,7 @@ classifiers = [
 Homepage = "https://squarecloud.app"
 Documentation = "https://docs.squarecloud.app/en/sdks/py/client"
 Repository = "https://github.com/squarecloudofc/sdk-api-py"
+Issues = "https://github.com/squarecloudofc/sdk-api-py/issues"
 Changelog = "https://github.com/squarecloudofc/sdk-api-py/releases"
 
 [build-system]

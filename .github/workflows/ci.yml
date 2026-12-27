@@ -2,9 +2,11 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ['**.md', LICENSE]
   push:
     branches:
       - main
+    paths-ignore: ['**.md', LICENSE]
   workflow_call:  # release.yml runs these checks before publishing
 
 concurrency:
@@ -34,9 +36,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
-      - run: uv run ruff format --check
-      - run: uv run ruff check
-      - run: uv run mypy
+      # The same result on every leg (mypy always checks for Python 3.11), so one runs them
+      - if: matrix.python == '3.15' && matrix.os == 'ubuntu-latest'
+        run: uv run ruff format --check && uv run ruff check && uv run mypy
       # Offline only: a mock transport or a loopback server (the live suite never runs in CI)
       - run: uv run pytest
-      - run: uv build
+      - if: matrix.python == '3.15'
+        run: uv build

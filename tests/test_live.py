@@ -1,4 +1,4 @@
-"""Live suite (SDK-STANDARD 10.1): all 74 operations against the real API.
+"""Live suite: all 74 operations against the real API.
 
     SQUARECLOUD_API_KEY=... uv run pytest -m live -s
 
@@ -510,7 +510,7 @@ def watch_restart(client: SquareCloud, app_id: str) -> list[str]:
     """Realtime across a restart: the restart runs 3 s after the open, and a
     ``logs``/``status`` event must follow it. The cluster relays ``system
     REALTIME_DISCONNECTED`` when the container goes down, which ends the
-    stream (SDK-STANDARD 6), so a stream that ended is reopened once."""
+    stream, so a stream that ended is reopened once."""
     seen: list[str] = []
     restarted = threading.Event()
     failure: list[BaseException] = []

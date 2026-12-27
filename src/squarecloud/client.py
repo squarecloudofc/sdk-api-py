@@ -73,7 +73,7 @@ __all__ = [
 ]
 
 # The single version source: pyproject.toml reads it (tool.hatch.version).
-__version__ = '5.2.0'
+__version__ = '5.3.0'
 
 BASE_URL = 'https://api.squarecloud.app/v2'
 USER_AGENT = f'squarecloud-sdk-py/{__version__}'
@@ -160,7 +160,8 @@ class SquareCloud:
     def close(self) -> None:
         """Close the client's open connections.
 
-        A custom transport is closed only when it has a ``close()`` method.
+        A realtime feed that is being read ends. A custom transport is
+        closed only when it has a ``close()`` method.
         """
         close = getattr(self._transport, 'close', None)
         if close is not None:
@@ -413,7 +414,8 @@ class AsyncSquareCloud:
     def close(self) -> None:
         """Close the client's open connections.
 
-        A custom transport is closed only when it has a ``close()`` method.
+        A realtime feed that is being read ends. A custom transport is
+        closed only when it has a ``close()`` method.
         """
         self._sync.close()
 

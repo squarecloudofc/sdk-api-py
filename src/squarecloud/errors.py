@@ -55,6 +55,9 @@ class SquareCloudAPIError(Exception):
       expired.
     - 403 ``MISSING_SCOPE`` or ``RESOURCE_NOT_ALLOWED`` means the API key
       lacks the scope, or is limited to other applications or databases.
+    - 403 ``TWO_FACTOR_REQUIRED`` means the workspace requires two-factor
+      authentication and your account does not have it. Turn it on in the
+      Square Cloud dashboard.
     - 429 ``RATE_LIMITED`` means you went over your plan's request limit,
       or over the limit of the ``apps.network`` calls or of
       ``account.snapshots``. The block on your account, API key or IP can
@@ -88,10 +91,10 @@ class SquareCloudAPIError(Exception):
 
     The API can add codes, so treat an unknown code as a generic failure of
     its HTTP status. ``RATE_LIMIT``, ``RATE_LIMIT_EXCEEDED``,
-    ``METRICS_NOT_SUPPORTED``, ``UPLOAD_BUSY`` and ``STORAGE_UPLOAD_FAILED``
-    are deprecated, because the API no longer sends them.
-    ``REAUTH_REQUIRED``, ``RETROSPECTIVE_NOT_FOUND`` and the ``EXPLORER_``
-    codes answer only signed-in sessions of the Square Cloud dashboard,
+    ``METRICS_NOT_SUPPORTED``, ``UPLOAD_BUSY``, ``STORAGE_UPLOAD_FAILED``
+    and ``RETROSPECTIVE_NOT_FOUND`` are deprecated, because the API no longer
+    sends them. ``REAUTH_REQUIRED`` and the ``EXPLORER_`` codes answer only
+    signed-in sessions of the Square Cloud dashboard,
     never an API key. Every code the API is known to send:
 
     ACCESS_DENIED, ACTION_FAILED, AI_DAILY_LIMIT_REACHED,
@@ -108,7 +111,8 @@ class SquareCloudAPIError(Exception):
     DAILY_SNAPSHOTS_LIMIT_REACHED, DATABASES_LIMIT_REACHED,
     DATABASE_ALREADY_IN_WORKSPACE, DATABASE_CREATION_FAILED,
     DATABASE_NOT_FOUND, DATABASE_NOT_RUNNING, DATABASE_UNAVAILABLE,
-    DELETE_FAILED, DNS_FAILED, DOMAIN_ALREADY_EXISTS, EMPTY_RESPONSE,
+    DELETE_FAILED, DESTINATION_EXISTS, DNS_FAILED, DOMAIN_ALREADY_EXISTS,
+    DOMAIN_NOT_VERIFIED, EMPTY_RESPONSE,
     ENV_BUSY, ENV_CONTENT_TOO_LONG, ENV_FILE_UNPARSEABLE, ENV_NAME_TOO_LONG,
     EXPLORER_BUSY, EXPLORER_FAILED, EXPLORER_INVALID_INPUT,
     EXPLORER_NOT_FOUND, EXPLORER_NO_PRIMARY_KEY, EXPLORER_ROW_NOT_FOUND,
@@ -142,8 +146,10 @@ class SquareCloudAPIError(Exception):
     SNAPSHOTS_UNAVAILABLE, SNAPSHOT_CORRUPT, SNAPSHOT_DATABASE_MISMATCH,
     SNAPSHOT_FAILED, SNAPSHOT_IN_PROGRESS, SNAPSHOT_NOT_FOUND,
     SNAPSHOT_PROCESSING, SNAPSHOT_RESTORE_FAILED,
-    SNAPSHOT_RESTORE_PROCESSING, STATIC_APP_ENV_NOT_SUPPORTED,
+    SNAPSHOT_RESTORE_PROCESSING, SNAPSHOT_TOO_LARGE,
+    STATIC_APP_ENV_NOT_SUPPORTED,
     STORAGE_UPLOAD_FAILED, SUBDOMAIN_REQUIRED, TOO_MANY_ENV_VARS,
+    TWO_FACTOR_REQUIRED,
     UNABLE_TO_FETCH_ANALYTICS, UNABLE_TO_FETCH_ERRORS,
     UNABLE_TO_FETCH_PERFORMANCE, UPGRADE_IN_PROGRESS, UPGRADE_REQUIRED,
     UPLOAD_ABORTED, UPLOAD_BUSY, UPLOAD_FAILED, VALIDATION_FAILED,

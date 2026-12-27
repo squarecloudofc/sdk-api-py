@@ -143,12 +143,26 @@ class ChatTextPart(TypedDict):
     text: str
 
 
+class ChatImageURL(TypedDict):
+    """Where the image of a :class:`ChatImagePart` is."""
+
+    url: str  # A public https link, or a data:image/... URL of up to 2 MB.
+
+
+class ChatImagePart(TypedDict):
+    """One image of a user message. A request takes at most 3, in all its messages."""
+
+    type: Literal['image_url']
+    image_url: ChatImageURL
+
+
 class ChatMessage(TypedDict):
     """One message of a chat conversation."""
 
     role: Literal['system', 'user', 'assistant', 'tool']
-    # A string, or text parts that are joined with a line break. Replies carry a string.
-    content: NotRequired[str | list[ChatTextPart]]
+    # A string, or parts: text, joined with a line break, and images, in user messages
+    # only. Replies carry a string.
+    content: NotRequired[str | list[ChatTextPart | ChatImagePart]]
     tool_call_id: NotRequired[str]
     tool_calls: NotRequired[list[dict[str, Any]]]
 
@@ -724,6 +738,8 @@ class WorkspaceMember(TypedDict):
     alerts: NotRequired[bool]
     # The last activity, or None when unknown. Only for the owner and active admins.
     last_active_at: NotRequired[str | None]
+    # Whether two-factor authentication is on. Only for the owner, from workspaces.get.
+    two_factor: NotRequired[bool]
 
 
 class WorkspaceApp(TypedDict):
@@ -805,6 +821,12 @@ class Workspace(TypedDict):
     createdAt: str
     # Only from workspaces.get, not from workspaces.list.
     owner_features: NotRequired[WorkspaceOwnerFeatures]
+    # Whether members need two-factor authentication to use the workspace. Left out when
+    # not required. The owner changes it in the dashboard.
+    require_2fa: NotRequired[bool]
+    # Present when the workspace requires two-factor authentication and your account
+    # lacks it: applications and databases are empty. Only from workspaces.list.
+    locked: NotRequired[Literal['two_factor']]
 
 
 class WorkspaceCreated(TypedDict):
@@ -820,3 +842,4 @@ class WorkspaceUpdated(TypedDict):
     id: str
     name: str
     icon: NotRequired[WorkspaceIcon | None]  # Left out, or None, without an icon.
+    require_2fa: NotRequired[bool]  # Whether members need two-factor authentication.

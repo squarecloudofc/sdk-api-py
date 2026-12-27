@@ -39,6 +39,12 @@ CHAT = {
     'messages': [
         {'role': 'system', 'content': [{'type': 'text', 'text': 'Be brief.'}]},
         *MSG,
+        {
+            'role': 'user',
+            'content': [
+                {'type': 'image_url', 'image_url': {'url': 'https://x.dev/a.png'}}
+            ],
+        },
     ],
     'max_tokens': 5,
     'max_completion_tokens': 5,
@@ -325,6 +331,8 @@ def check_value(value: Any, schema: Any, where: str) -> None:
         assert kind == 'boolean' or not isinstance(value, bool), where
     if 'enum' in schema:
         assert value in schema['enum'], f'{where}: {value!r} not in the enum'
+    if 'const' in schema:
+        assert value == schema['const'], f'{where}: {value!r} is not the constant'
     if 'pattern' in schema:
         assert re.search(schema['pattern'], value), f'{where}: {value!r} !~ pattern'
     if kind == 'array' and 'items' in schema:
@@ -490,7 +498,7 @@ def test_every_sdk_relevant_operation_is_covered() -> None:
     for name, args, kwargs in CASES:
         run(target(client, name), args, kwargs)
     covered = {check_request(call) for call in transport.calls}
-    assert SPEC['info']['version'] == '14.82.8'
+    assert SPEC['info']['version'] == '14.127.2'
     assert len(OPS) == 74
     assert covered == OPS, (OPS - covered, covered - OPS)
     assert len(CASES) == 74
@@ -500,7 +508,7 @@ def test_every_spec_error_code_is_known() -> None:
     """The known-code list in the error docstring covers the spec enum."""
     known = set(re.findall(r'\b[A-Z][A-Z0-9_]+\b', SquareCloudAPIError.__doc__ or ''))
     spec = set(SPEC['components']['schemas']['ErrorCode']['enum'])
-    assert len(spec) == 163
+    assert len(spec) == 166
     # Listed in the enum, but only an internal (non-public) route sends them.
     internal = {'SUBDOMAIN_TAKEN', 'DEPLOY_FAILED'}
     assert not internal & known
@@ -508,7 +516,9 @@ def test_every_spec_error_code_is_known() -> None:
     assert not spec - known, sorted(spec - known)
     assert 'APIKEY_EXPIRED' not in known
     # Gone from the API, kept as deprecated so code that matches them works.
-    assert {'UPLOAD_BUSY', 'STORAGE_UPLOAD_FAILED'} <= known
+    gone = {'UPLOAD_BUSY', 'STORAGE_UPLOAD_FAILED', 'RETROSPECTIVE_NOT_FOUND'}
+    assert gone <= known
+    assert not gone & spec
 
 
 @pytest.mark.parametrize(

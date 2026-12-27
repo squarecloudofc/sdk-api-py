@@ -73,8 +73,10 @@ class Snapshots(_Group):
                 snapshot restore is running, or ``UPGRADE_IN_PROGRESS`` while
                 a database moves to a new version, so try again when it ends.
                 429 ``DAILY_SNAPSHOTS_LIMIT_REACHED`` when your plan's daily
-                quota is used up. 503 ``CLUSTER_MAINTENANCE_TRY_LATER``
-                during maintenance, so try again in a few minutes.
+                quota is used up. 404 ``SNAPSHOT_TOO_LARGE`` when the files
+                of an application add up to more than 10 GB. 503
+                ``CLUSTER_MAINTENANCE_TRY_LATER`` during maintenance, so try
+                again in a few minutes.
         """
         r = self._c._request(
             'POST',

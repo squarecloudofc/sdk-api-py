@@ -58,9 +58,15 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(1)  # slow response headers
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
-            self.send_header('Connection', 'close')
+            if 'chunked' in self.path:
+                self.send_header('Transfer-Encoding', 'chunked')
+            else:
+                self.send_header('Connection', 'close')
             self.end_headers()
-            self.wfile.write(b'event: logs\ndata: \x01hello\n\n')
+            frame = b'event: logs\ndata: \x01hello\n\n'
+            if 'chunked' in self.path:
+                frame = b'%x\r\n%s\r\n' % (len(frame), frame)
+            self.wfile.write(frame)
             self.wfile.flush()
             self.server.release.wait(10)  # an idle stream
             self.close_connection = True
@@ -70,6 +76,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+        elif self.path == '/cut.zip':  # the connection drops halfway
+            self.send_response(200)
+            self.send_header('Content-Length', '1000')
+            self.end_headers()
+            self.wfile.write(b'S' * 400)
+            self.close_connection = True
         elif self.path.endswith('/slow'):  # half a body, then a stall
             self.send_response(200)
             self.send_header('Content-Length', '40')
@@ -161,6 +173,40 @@ def test_download_snapshot_over_http(server: Server, tmp_path: Path) -> None:
         out = c.download_snapshot(url, tmp_path / 'snap.zip')
     assert Path(out).read_bytes() == b'S' * 300_000
     assert 'Authorization' not in server.headers_seen[-1]
+
+
+def test_download_cut_off_midway_is_not_saved(server: Server, tmp_path: Path) -> None:
+    out = tmp_path / 'snap.zip'
+    out.write_bytes(b'earlier')
+    url = f'http://127.0.0.1:{server.server_address[1]}/cut.zip'
+    with (
+        SquareCloud(KEY, base_url=base(server)) as c,
+        pytest.raises(SquareCloudAPIError) as info,
+    ):
+        c.download_snapshot(url, out)
+    assert (info.value.status, info.value.code) == (0, 'NETWORK_ERROR')
+    assert out.read_bytes() == b'earlier'
+    assert [p.name for p in tmp_path.iterdir()] == ['snap.zip']
+
+
+def test_client_close_ends_an_open_realtime_feed(server: Server) -> None:
+    # It waited for the blocked read, which froze the event loop of the async
+    # client, and the reader then failed inside http.client.
+    c = SquareCloud(KEY, base_url=base(server))
+    first, ended = threading.Event(), threading.Event()
+
+    def consume() -> None:
+        for _ in c.apps.realtime('chunked'):
+            first.set()
+        ended.set()  # only when the loop ends without an error
+
+    threading.Thread(target=consume, daemon=True).start()
+    assert first.wait(5)
+    time.sleep(0.1)  # the reader is blocked on the idle stream
+    started = time.monotonic()
+    c.close()
+    assert time.monotonic() - started < 2
+    assert ended.wait(2)
 
 
 def test_realtime_close_from_another_thread_unblocks_the_reader(server: Server) -> None:

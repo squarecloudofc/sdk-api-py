@@ -42,7 +42,7 @@ class Databases(_Group):
             type: The engine, which is ``'mongo'``, ``'mysql'``, ``'redis'``
                 or ``'postgres'``.
             version: The engine version. A major version such as ``'8'``
-                works.
+                works. Any other version creates the latest one.
             memory: The memory to allocate, as an ``int`` in MB, at most
                 32768. A float or a string fails with 400 ``INVALID_MEMORY``.
 

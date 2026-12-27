@@ -35,7 +35,9 @@ class Response(Protocol):
     def read(self, amt: int | None = None, /) -> bytes:
         """Return up to ``amt`` bytes of the body, or all of the rest.
 
-        Return ``b''`` at the end of the body.
+        Return ``b''`` at the end of the body, and raise ``OSError`` or
+        ``http.client.HTTPException`` when it is cut off before the end. A
+        plain ``http.client.HTTPResponse`` read in pieces does not raise.
         """
         ...
 
@@ -112,12 +114,31 @@ class _Stream:
         sock: socket.socket,
     ) -> None:
         self.status = resp.status
-        self.read = resp.read
-        self.readline = resp.readline
+        self._resp = resp
         self._conn = conn
         self._sock = sock
+        self._closed = False
+
+    def read(self, amt: int | None = None, /) -> bytes:
+        data = self._resp.read(amt)
+        if not data and self._resp.length:
+            # http.client reports a body cut off before its Content-Length as
+            # a normal end when it is read in pieces.
+            raise http.client.IncompleteRead(data, self._resp.length)
+        return data
+
+    def readline(self, limit: int = -1, /) -> bytes:
+        try:
+            return self._resp.readline(limit)
+        except (OSError, ValueError, AttributeError):
+            # close() in another thread pulls the socket and the buffer from
+            # under this read, which is the end of the stream and not a failure.
+            if self._closed:
+                return b''
+            raise
 
     def close(self) -> None:
+        self._closed = True
         with contextlib.suppress(OSError):
             self._sock.shutdown(socket.SHUT_RDWR)
         if os.name == 'nt':
@@ -165,7 +186,8 @@ class HTTPTransport:
     def __init__(self, timeout: float | None = 30.0) -> None:
         self.timeout = timeout
         self._local = threading.local()
-        self._conns: weakref.WeakSet[http.client.HTTPConnection] = weakref.WeakSet()
+        self._conns: weakref.WeakSet[http.client.HTTPConnection | _Stream]
+        self._conns = weakref.WeakSet()
         self._lock = threading.Lock()  # Another thread may connect during close().
 
     def _connect(self, scheme: str, host: str) -> http.client.HTTPConnection:
@@ -214,7 +236,12 @@ class HTTPTransport:
             resp = conn.getresponse()
             if stream:
                 sock.settimeout(timeout)  # The headers are in, so the body may idle.
-                return _Stream(conn, resp, sock)
+                streamed = _Stream(conn, resp, sock)
+                with self._lock:
+                    # conn.close() alone would wait for a read that is blocked.
+                    self._conns.discard(conn)
+                    self._conns.add(streamed)
+                return streamed
             # Read it all here: a partial read must not leave unread bytes on
             # a pooled socket, or the next request would parse them.
             data = resp.read()

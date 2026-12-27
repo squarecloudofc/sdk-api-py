@@ -4,7 +4,7 @@
 
 <h1 align="center">Square Cloud SDK for Python</h1>
 
-<p align="center"><code>squarecloud-api</code> is the official Python client for <a href="https://squarecloud.app/en">Square Cloud</a>, the all-in-one cloud hosting platform, sync and async. Deploy, control and monitor applications and databases from your own code.</p>
+<p align="center"><code>squarecloud-api</code> is the official Python client for <a href="https://squarecloud.app/en">Square Cloud</a>, the all-in-one cloud hosting platform, sync and async. Deploy, control and monitor Discord bots, websites, APIs and databases from your own code.</p>
 
 <div align="center">
   <a href="https://pypi.org/project/squarecloud-api/"><img alt="PyPI Version" src="https://img.shields.io/pypi/v/squarecloud-api"></a>
@@ -180,9 +180,8 @@ Responses are `TypedDict`s from `squarecloud.types`. They are plain dicts that k
 - `apps.network.outbound()` lists the hosts the application connected to in the last 15 minutes, website or not. It fails with 409 `OUTBOUND_UNAVAILABLE` when Square Cloud does not record the application's outbound connections.
 - Environment variable values can span several lines. `apps.envs.set` and `apps.envs.delete` fail with 409 `ENV_FILE_UNPARSEABLE` when the `.env` file cannot be read, and `apps.envs.replace` rewrites it.
 - `ai.decide()` answers typed questions about some content: yes or no (`'noul'`), one of several options (`'choice'`) or a level on a scale (`'score'`), each with its probabilities.
-- `apps.network.dns()` marks each TXT record with what public DNS holds in `observed`. The domain is ready once every record that is neither `fallback` nor `optional` is `active`.
+- `apps.network.set_domain()` fails with 403 `DOMAIN_NOT_VERIFIED` the first time your account uses a domain. Create the TXT record that `message` gives, then make the same call again. After that, `apps.network.dns()` lists the records to create, with what public DNS holds for each TXT in `observed`. The domain is ready once every record that is neither `fallback` nor `optional` is `active`.
 - `ai.chat()` reads the whole reply at once. This SDK does not stream, so a request with `'stream': True` fails with `UNKNOWN_ERROR`.
-- An id that is empty, `.` or `..` fails locally with `INVALID_ID` before anything is sent, because it would address a different resource.
 
 ## Usage
 
@@ -208,13 +207,13 @@ data: bytes = client.apps.files.read(app_id, '/config.json')
 client.apps.files.move(app_id, '/config.json', '/config.old.json')
 ```
 
-A `str` is sent as text. `bytes` are sent base64-encoded, which keeps binary content intact and takes about 1.33 times the size on the wire. Empty content (`''` or `b''`) creates an empty file. Content over 10 MB fails locally with `FILE_TOO_LARGE`, and content over 1 MiB is sent without a timeout, like an upload. Content the API cannot decode is 400 `INVALID_CONTENT`. `read` always asks for base64 and returns the decoded `bytes`, and a file over 10 MB is 413 `FILE_TOO_LARGE`. Reads fail with 429 `RATE_LIMITED` when 4 of them are already in progress for your account, which clears as soon as one ends, so read files a few at a time. Writing a website's configuration file without a `SUBDOMAIN` is 400 `SUBDOMAIN_REQUIRED`. A workspace member with the maintain role or a lower one does not see the application's restricted files, such as `.env` files and the configuration file, and gets 403 `PERMISSION_DENIED` when moving or deleting a directory that holds one. `list` of a missing directory is 404 `FILE_NOT_FOUND`, and a protected path is 403 `BLOCKED_PATH`. Paths are at most 256 characters.
+A `str` is sent as text. `bytes` are sent base64-encoded, which keeps binary content intact and takes about 1.33 times the size on the wire. Empty content (`''` or `b''`) creates an empty file. Content over 10 MB fails locally with `FILE_TOO_LARGE`, and content over 1 MiB is sent without a timeout, like an upload. Content the API cannot decode is 400 `INVALID_CONTENT`. `read` always asks for base64 and returns the decoded `bytes`, and a file over 10 MB is 413 `FILE_TOO_LARGE`. Reads fail with 429 `RATE_LIMITED` when 4 of them are already in progress for your account, which clears as soon as one ends, so read files a few at a time. Writing a website's configuration file without a `SUBDOMAIN` is 400 `SUBDOMAIN_REQUIRED`. A workspace member with the maintain role or a lower one does not see the application's restricted files, such as `.env` files and the configuration file, and gets 403 `PERMISSION_DENIED` when moving or deleting a directory that holds one. `list` of a missing directory is 404 `FILE_NOT_FOUND`, and a protected path is 403 `BLOCKED_PATH`. `move` never replaces anything: when the new path already exists, it is 409 `DESTINATION_EXISTS`. Paths are at most 256 characters.
 
 ### Snapshots
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/update-dark.png"><img alt="A snapshot, the new version and the application online again" src="https://cdn.squarecloud.app/png/github/band/update-light.png" width="100%"></picture></p>
 
-`create` returns `{'pending': True}` while the API is still generating the snapshot, which it signals with HTTP 202 `SNAPSHOT_PROCESSING`. The snapshot then appears in `list` on its own, usually within 2 minutes. Poll `list` and do not call `create` again, because it allows one call every 3 minutes and each call counts against your plan's daily snapshot quota. An API key without `snapshots:read` gets `{'pending': False}` with `url` and `key` set to `''`.
+`create` returns `{'pending': True}` while the API is still generating the snapshot, which it signals with HTTP 202 `SNAPSHOT_PROCESSING`. The snapshot then appears in `list` on its own, usually within 2 minutes. Poll `list` and do not call `create` again, because it allows one call every 3 minutes and each call counts against your plan's daily snapshot quota. An API key without `snapshots:read` gets `{'pending': False}` with `url` and `key` set to `''`. An application with more than 10 GB of files fails with 404 `SNAPSHOT_TOO_LARGE`.
 
 `restore` returns `{'pending': True}` when the restore is not done after about 90 seconds, which the API signals with HTTP 202 `SNAPSHOT_RESTORE_PROCESSING`. The restore keeps running in the background. Follow it with `restore_state` and do not call `restore` again. `restore_state` reports `queued` or `running` with the current `step`, then `success`, or `error` with a `code`, for 1 hour after the restore ends, and `none` when there is no recent restore. It allows 30 calls per minute.
 
@@ -267,7 +266,7 @@ The client's `timeout` applies only until the feed opens. The loop ends when the
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.squarecloud.app/png/github/band/github-dark.png"><img alt="A push on GitHub puts the new version online" src="https://cdn.squarecloud.app/png/github/band/github-light.png" width="100%"></picture></p>
 
 ```python
-# A GitHub webhook: returns its URL ('' when removed with '@')
+# A GitHub webhook, for pushes and published releases: returns its URL ('' when removed with '@')
 url = client.apps.deploys.set_webhook(app_id, 'ghp_xxx')
 
 # Or the Square Cloud GitHub App
@@ -304,7 +303,7 @@ except SquareCloudAPIError as e:
 - `message` is the server's explanation, or `''` when it sent only a code. A body without a code, such as a proxy page or a failed snapshot download, gives `UNKNOWN_ERROR` with the server's message when it sent one and `HTTP <status>` otherwise. A successful response whose body is not JSON gives `UNKNOWN_ERROR` with `Invalid JSON in HTTP <status> response`.
 - A refused start, stop or restart is a 409 with only a code, so `message` is `''`. The code is `CONTAINER_ALREADY_STARTED`, `CONTAINER_ALREADY_STOPPED`, `CONTAINER_TEMPORARILY_SUSPENDED` (applications only), `CONTAINER_NOT_FOUND`, `CONTAINER_INSUFFICIENT_DISK_SPACE`, `CONTAINER_NETWORK_CONFLICT`, `ACTION_FAILED` or `RESTORE_IN_PROGRESS`. These are errors, so check `e.code` when a resource that is already started or stopped is fine for you. A 503 `ACTION_FAILED` is different: Square Cloud could not confirm the action, which may still have happened, so check the status before you try again.
 - 409 `RESTORE_IN_PROGRESS` also answers a delete, start, stop, restart or snapshot `create` while a restore runs. A database also answers 409 `UPGRADE_IN_PROGRESS` while it moves to a new version. Try again when it ends.
-- A successful response whose body is `{"status": "error"}` also raises. The 202 answers `SNAPSHOT_PROCESSING` and `SNAPSHOT_RESTORE_PROCESSING` are not errors and return `{'pending': True}`.
+- A successful response whose body is `{"status": "error"}` also raises.
 - Errors from `ai.chat()` and `ai.decide()`, including authentication, 429 and 503, carry the lowercase `code` of the OpenAI format, such as `access_denied`, `upgrade_required`, `rate_limit_exceeded`, `server_overloaded` or `database_unavailable`, or its `type` when there is no code.
 - The `SquareCloudAPIError` docstring lists every known API code. The API can add codes, so treat an unknown code as a generic failure of its HTTP status.
 - `str(e)` is `<METHOD> <path>: HTTP <status> <CODE>: <message>`. The `HTTP <status>` part is left out when the status is `0`, and the `: <message>` part when the message is empty.
@@ -316,7 +315,7 @@ except SquareCloudAPIError as e:
 - **Timeouts.** `timeout`, 30 seconds by default, applies to each connect, send and read. Calls the API holds open wait at least 120 seconds: `start`, `stop` and `restart` of applications and databases, `databases.create`, `databases.reset_credentials`, and snapshot `create` and `restore`. So do `ai.chat()` and `ai.decide()`, which answer within 90 seconds or fail with 503 `server_overloaded`. A larger `timeout` wins, and a `timeout` of 0 or less disables every timeout, including that minimum. Uploads and `files.write` calls over 1 MiB have no timeout, and `realtime()` is timed only until it opens.
 - **Retries.** The SDK retries only what is safe to repeat, up to `max_retries` times, which is 2 by default. It retries network errors on `GET`, including a body cut off mid-read, realtime opens, and `download_snapshot()` before the download starts. It also retries 503 `ANALYTICS_BUSY` on any method, and 503 `DATABASE_UNAVAILABLE` on `GET`. Each wait is 500 ms × 2ⁿ, where n counts the retries from 0, capped at 8 seconds and randomly shortened by up to half.
 - **Never retried.** Timeouts, any 429, the AI's 503 `server_overloaded` (safe for you to retry), 503 `SNAPSHOTS_UNAVAILABLE`, `CLUSTER_MAINTENANCE_TRY_LATER` and `ACTION_FAILED`, and 409 `RESTORE_IN_PROGRESS`, `UPGRADE_IN_PROGRESS`, `SNAPSHOT_IN_PROGRESS` and `ENV_BUSY`. `ENV_BUSY` means another write to the environment variables is in progress. `DATABASE_UNAVAILABLE` is not retried on other methods because the change may already have been applied, so retrying an idempotent call such as `files.write`, `envs.replace` or `stop` is up to you.
-- **Rate limits.** Every account has a global limit of requests per minute, set by its plan ([values](https://docs.squarecloud.app/en/api-reference/limitations-and-restrictions)). Going over it, or over the limit of a single call, returns 429 `RATE_LIMITED` or `KEEP_CALM`. `RATE_LIMITED` can block the account, API key or IP for about 30 minutes, and it is also the limit of the `apps.network` calls and of `account.snapshots()`. `RATE_LIMIT` and `RATE_LIMIT_EXCEEDED` are its deprecated names. The API sends no `Retry-After`, which is why the SDK never retries a 429.
+- **Rate limits.** Every account has a global limit of requests per minute, set by its plan ([values](https://docs.squarecloud.app/en/api-reference/limitations-and-restrictions)). Going over it, or over the limit of a single call, returns 429 `RATE_LIMITED` or `KEEP_CALM`. `RATE_LIMITED` can block the account, API key or IP for about 30 minutes, and it is also the limit of the `apps.network` calls and of `account.snapshots()`. `apps.logs` takes one read every 5 seconds per application and 60 a minute in all, so follow live logs with `apps.realtime`. The SDK never retries a 429, because the wait can be as long as 30 minutes.
 
 ## Development
 
@@ -326,13 +325,13 @@ uv run ruff format --check && uv run ruff check && uv run mypy && uv run pytest 
 uv build
 ```
 
-The offline suites (`tests/test_transport.py`, `tests/test_http.py`, `tests/test_streams.py`, `tests/test_conformance.py`, `tests/test_surface.py`) use a mock transport or a loopback server and never reach the API. The live suite runs all 74 operations against the real API:
+The offline suites use a mock transport or a loopback server and never reach the API. The live suite runs all 74 operations against the real API:
 
 ```bash
 SQUARECLOUD_API_KEY=... uv run pytest -m live -s
 ```
 
-> **Warning:** the live suite creates and deletes real resources on the key's account: an application, a database and a workspace named `sdk-live-py-<timestamp>`. It is skipped without `SQUARECLOUD_API_KEY` and never runs in CI. Requests are spaced 2.1 seconds apart. Run the JS, Python and Go live suites one after another, never at the same time.
+> **Warning:** the live suite creates and deletes real resources on the key's account: an application, a database and a workspace named `sdk-live-py-<timestamp>`. It is skipped without `SQUARECLOUD_API_KEY` and never runs in CI.
 
 ## Contributing
 

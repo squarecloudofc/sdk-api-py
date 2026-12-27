@@ -64,8 +64,10 @@ class Apps(_Group):
             SquareCloudAPIError: ``FILE_TOO_LARGE`` with status 0 when the
                 zip is over 100 MB. Nothing is sent in that case. 400
                 ``INSUFFICIENT_MEMORY`` when your plan does not have enough
-                free memory for the application. 400 ``UPLOAD_ABORTED`` when
-                the upload was cut off before it ended.
+                free memory for the application. 400 ``INVALID_SUBDOMAIN``
+                when the ``SUBDOMAIN`` of a website is malformed, reserved or
+                taken. 400 ``UPLOAD_ABORTED`` when the upload was cut off
+                before it ended.
             OSError: The path does not exist or cannot be read.
         """
         body, headers = _multipart(file, self._c._base_path + '/apps')
@@ -180,7 +182,8 @@ class Apps(_Group):
 
         This is a short excerpt of standard output and standard error
         together, not a live feed. Use :meth:`realtime` to follow the logs
-        as they arrive.
+        as they arrive. You can read the logs of an application once every
+        5 seconds, and up to 60 times a minute across all of them.
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
@@ -341,14 +344,14 @@ class AsyncApps(_AsyncGroup):
 
 
 class Deploys(_Group):
-    """Deploy an application from GitHub on every push.
+    """Deploy an application from its GitHub repository.
 
     Reach it as ``client.apps.deploys``. Each ``app_id`` accepts the same
     ids as :class:`Apps`, including the composite id of a workspace application.
     """
 
     def set_webhook(self, app_id: str, access_token: str) -> str:
-        """Set up or remove the webhook that deploys the application on push.
+        """Set up or remove the webhook that deploys pushes and published releases.
 
         Args:
             app_id: The application id (see :class:`Apps` for workspace apps).
@@ -662,9 +665,11 @@ class Files(_Group):
             to: The new path.
 
         Raises:
-            SquareCloudAPIError: 403 ``PERMISSION_DENIED`` when a workspace
-                Maintainer moves a directory that holds a restricted file,
-                such as an ``.env`` file.
+            SquareCloudAPIError: 409 ``DESTINATION_EXISTS`` when something
+                already exists at ``to``, because nothing is replaced. 403
+                ``PERMISSION_DENIED`` when a workspace Maintainer moves a
+                directory that holds a restricted file, such as an ``.env``
+                file.
         """
         self._c._request(
             'PATCH',
@@ -845,12 +850,16 @@ class Network(_Group):
 
         Raises:
             SquareCloudAPIError: 403 ``UPGRADE_REQUIRED`` on plans other
-                than Standard, Pro and Enterprise. 400 ``RESERVED_DOMAIN``
+                than Standard, Pro and Enterprise. 400 ``INVALID_DOMAIN``
+                for a malformed name or a wildcard, and ``RESERVED_DOMAIN``
                 for a Square Cloud domain. 409 ``DOMAIN_ALREADY_EXISTS``
                 when another account uses the domain. 403
                 ``LOAD_BALANCER_LIMIT_REACHED`` when the domain is already
                 on as many of your applications as your plan allows. 400
-                ``NOT_A_WEBSITE`` when the application has no subdomain.
+                ``NOT_A_WEBSITE`` when the application has no subdomain. 403
+                ``DOMAIN_NOT_VERIFIED`` the first time your account uses the
+                domain. Create the TXT record that ``message`` gives at your
+                DNS provider, then make the same call again.
         """
         self._c._request(
             'POST',

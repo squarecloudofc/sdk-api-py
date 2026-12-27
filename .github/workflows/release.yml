@@ -16,6 +16,7 @@ jobs:
     name: Publish to PyPI
     needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write  # PyPI trusted publishing
